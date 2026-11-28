@@ -494,7 +494,9 @@ def test_api_overview_setups_settings_and_paper_trade(SessionLocal, tmp_path, mo
     client = make_app(SessionLocal, api.router)
     db = SessionLocal()
     data = FakeData()
-    run(make_engine(db, tmp_path, data).run())
+    eng = make_engine(db, tmp_path, data)
+    eng.store = CandleStore()                      # the app's default store (where the scorecard reads LTP from)
+    run(eng.run())
     db.close()
     ov = client.get("/api/swing/overview").json()
     assert "counts" in ov and ov["regime"]["label"] in ("uptrend", "caution", "downtrend")
@@ -513,6 +515,9 @@ def test_api_overview_setups_settings_and_paper_trade(SessionLocal, tmp_path, mo
     assert lst[0]["setup"] == "VCP" and lst[0]["mode"] == "paper"
     acc = client.get("/api/swing/accuracy").json()
     assert acc["overall"]["suggested"] >= 1
+    rec = acc["recent"][0]
+    assert rec["ltp"] and rec["vs_entry_pct"] is not None and rec["stop_width"] and rec["entry_type"]
+    assert "by_entry_type" in acc and "by_stop_width" in acc
 
 
 # ── surveillance (ASM / GSM) ──────────────────────────────────────────────
@@ -807,3 +812,31 @@ def test_setups_stay_consistent_through_a_breakout(db, tmp_path):
     db.expire_all()
     vcp = db.get(T.SwingSetup, vid)
     assert not vcp.active and vcp.status in ("failed", "invalidated")
+
+
+def test_trigger_rate_never_exceeds_100_with_open_trades():
+    rows = [{"status": "open", "r": 0.2}] * 8 + [{"status": "win", "r": 2.0}] + [{"status": "no_trigger", "r": None}] * 3         + [{"status": "pending", "r": None}] * 5
+    s = ev.summarize(rows)
+    assert s["triggered"] == 9 and s["trigger_rate"] == 75.0          # 9 of the 12 decided; pending not counted
+
+
+def test_full_pipeline_backtest_runs_without_lookahead(db, tmp_path, SessionLocal, monkeypatch):
+    from backend.services.swing import backtest as bt
+
+    data = FakeData()
+    eng = make_engine(db, tmp_path, data)
+    assert run(eng.run())["ok"]
+    res = bt.run_backtest(db, years=0.5, step=5, store=eng.store)
+    assert res["period"]["replay_days"] > 5 and res["period"]["stocks"] == 4
+    g = res["groups"]
+    assert g["Top picks"]["suggested"] <= g["All patterns (ready / breakout)"]["suggested"]
+    assert set(res["by_year"]) == {r["date"][:4] for r in res["recent_picks"]} or not res["recent_picks"]
+    # replay days never reach the last 15 sessions (outcomes need room) -> no look-ahead into unseen candles
+    assert res["period"]["to"] < sessions(16)[0].isoformat()
+    bt.save(res)
+    assert bt.load()["generated_at"] == res["generated_at"]
+
+    from backend.api import swing as api
+    client = make_app(SessionLocal, api.router)
+    got = client.get("/api/swing/backtest").json()
+    assert got["result"]["generated_at"] == res["generated_at"] and got["status"]["running"] is False

@@ -315,10 +315,55 @@ async def sync_trades(db: Session = Depends(get_db)):
     return {"events": events}
 
 
+# ── historical backtest (full pipeline) ──
+
+_bt_task: Optional[asyncio.Task] = None
+
+
+def _run_backtest_blocking(years: float, step: int) -> None:
+    from datetime import datetime
+    from backend.services.swing import backtest as bt
+
+    st = bt.status
+    st.update(running=True, phase="loading", done=0, total=0, error=None,
+              started_at=datetime.now().isoformat(timespec="seconds"), finished_at=None)
+    db = get_session_factory()()
+    try:
+        res = bt.run_backtest(db, years=years, step=step,
+                              progress=lambda n, tot, d: st.update(phase=f"replaying {d}", done=n, total=tot))
+        bt.save(res)
+    except Exception as e:
+        logger.exception("Backtest failed")
+        st["error"] = str(e)[:300]
+    finally:
+        db.close()
+        st.update(running=False, phase="idle", finished_at=datetime.now().isoformat(timespec="seconds"))
+
+
+@router.post("/backtest/run")
+async def start_backtest(years: float = Query(2.0, ge=0.5, le=3.0), step: int = Query(5, ge=1, le=20)):
+    """Replay the full pipeline on history in a worker thread (CPU heavy; the server stays responsive)."""
+    global _bt_task
+    from backend.services.swing import backtest as bt
+
+    if bt.status["running"] or (_bt_task and not _bt_task.done()):
+        return {"started": False, "status": bt.status}
+    _bt_task = asyncio.create_task(asyncio.to_thread(_run_backtest_blocking, years, step))
+    await asyncio.sleep(0)
+    return {"started": True, "status": bt.status}
+
+
+@router.get("/backtest")
+def get_backtest():
+    from backend.services.swing import backtest as bt
+
+    return {"status": bt.status, "result": bt.load()}
+
+
 # ── accuracy ──────────────────────────────────────────────────────────────
 
 def _eval_row(r: SwingSetup) -> dict:
-    return {"id": r.id, "symbol": r.symbol, "setup": r.setup_type, "tier": r.plan_tier, "regime": r.plan_regime,
+    return {"id": r.id, "security_id": r.security_id, "symbol": r.symbol, "setup": r.setup_type, "tier": r.plan_tier, "regime": r.plan_regime,
             "top_pick": bool(r.plan_top_pick), "suggested_on": str(r.suggested_on), "status": r.eval_status,
             "entry": r.plan_entry, "stop": r.plan_stop, "t1": r.plan_t1, "t2": r.plan_t2, "score": r.plan_score,
             "triggered_on": str(r.triggered_on) if r.triggered_on else None, "fill": r.fill_price,
@@ -326,14 +371,59 @@ def _eval_row(r: SwingSetup) -> dict:
             "mfe_r": r.mfe_r, "mae_r": r.mae_r, "days_held": r.days_held, "t1_hit": bool(r.t1_hit)}
 
 
+def _stop_bucket(r: dict) -> Optional[str]:
+    if not r.get("entry") or not r.get("stop"):
+        return None
+    pct = (r["entry"] - r["stop"]) / r["entry"] * 100
+    return "under 3%" if pct < 3 else "3-5%" if pct < 5 else "5-7%" if pct < 7 else "7%+"
+
+
+def _annotate(rows: list[dict], ltp: dict) -> None:
+    """Entry type (bought after a breakout vs buy-stop at the pivot), stop width, LTP and distance from entry."""
+    from backend.services.swing.candles import CandleStore
+
+    store, cache = CandleStore(), {}
+    for r in rows:
+        sid = r["security_id"]
+        if sid not in cache:
+            cache[sid] = store.load(sid)
+        df = cache[sid]
+        close_then = last_close = None
+        if df is not None and not df.empty:
+            last_close = float(df["close"].iloc[-1])
+            hit = df[df["timestamp"].dt.date == date.fromisoformat(r["suggested_on"])]
+            if not hit.empty:
+                close_then = float(hit["close"].iloc[0])
+        r["entry_type"] = None if close_then is None or not r.get("entry") else (
+            "after breakout" if close_then >= r["entry"] else "buy-stop at pivot")
+        r["stop_width"] = _stop_bucket(r)
+        r["ltp"] = ltp.get(sid) or last_close
+        r["ltp_live"] = sid in ltp
+        r["vs_entry_pct"] = round((r["ltp"] / r["entry"] - 1) * 100, 2) if r["ltp"] and r.get("entry") else None
+
+
 @router.get("/accuracy")
-def accuracy(days: int = Query(0, description="0 = all time"), db: Session = Depends(get_db)):
+async def accuracy(days: int = Query(0, description="0 = all time"), live: bool = True, db: Session = Depends(get_db)):
     q = db.query(SwingSetup).filter(SwingSetup.suggested_on.isnot(None))
     if days > 0:
         from datetime import timedelta
 
         q = q.filter(SwingSetup.suggested_on >= date.today() - timedelta(days=days))
     rows = [_eval_row(r) for r in q.order_by(SwingSetup.suggested_on.desc()).all()]
+
+    ltp = {}
+    if live and rows:
+        from backend.services.market_calendar import is_market_open
+
+        if is_market_open():                     # after hours the stored close is the same thing, no API call
+            from backend.services.dhan_client import DhanClient
+
+            c = DhanClient()
+            try:
+                ltp = await tr.live_prices(c, [r["security_id"] for r in rows[:150]])
+            finally:
+                await c.close()
+    await asyncio.to_thread(_annotate, rows, ltp)   # loads candle files: keep it off the event loop
 
     def group(key):
         out = {}
@@ -361,6 +451,7 @@ def accuracy(days: int = Query(0, description="0 = all time"), db: Session = Dep
     return {
         "overall": {**overall, "edge": ev.edge_verdict(overall)}, "top_picks": {**picks, "edge": ev.edge_verdict(picks)},
         "by_setup": group("setup"), "by_tier": group("tier"), "by_regime": group("regime"),
+        "by_entry_type": group("entry_type"), "by_stop_width": group("stop_width"),
         "curve": curve, "recent": rows[:150],
         "real_trades": {**ev.summarize(real_rows), "pnl": round(sum(float(t.pnl or 0) for t in real), 2),
                         "live": sum(1 for r in real_rows if r["mode"] != "paper"),

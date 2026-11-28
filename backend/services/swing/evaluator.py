@@ -110,7 +110,7 @@ CLOSED = {"win", "loss", "breakeven", "timeout"}
 
 def summarize(rows: list[dict]) -> dict:
     """rows: [{status, r, days_held}] -> trigger rate, win rate, avg R, expectancy, profit factor."""
-    decided = [r for r in rows if r["status"] in CLOSED | {"no_trigger", "invalidated"}]
+    decided = [r for r in rows if r["status"] in CLOSED | {"open", "no_trigger", "invalidated"}]
     closed = [r for r in rows if r["status"] in CLOSED and r.get("r") is not None]
     triggered = [r for r in rows if r["status"] in CLOSED | {"open"}]
     wins = [r for r in closed if r["r"] > 0.05]

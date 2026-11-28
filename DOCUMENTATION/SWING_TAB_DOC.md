@@ -101,6 +101,19 @@ gap-down through the stop fills at the open, stop first if stop and target hit t
 time stop 30 sessions. Results in R, plus MFE/MAE. The Scorecard groups them by setup, grade and regime
 and labels the edge (needs ≥ 15 closed): positive (avg ≥ 0.25R), thin, negative.
 
+## Historical backtest (`backtest.py`)
+
+Scorecard → *Historical backtest* replays the full pipeline every 5 sessions over up to 2 years, using
+only data available on each replay day: liquid universe, RS rating across that day's universe, market
+regime, sector strength (proxy: average RS rating of the sector's stocks), the live detectors, the live
+`SwingEngine._score` and the Top-picks rules; every plan is replayed with the Scorecard evaluator and
+each pattern episode counts once. Runs in a worker thread (~4 min); result in `data/swing/backtest.json`.
+
+First run (Nov 2024 → Oct 2026, 96 replay days, ~866 stocks/day): all patterns −0.09R per trade
+(PF 0.85, 1,245 closed); Top picks +0.09R (PF 1.15, win 39.6%, 273 closed), positive in 2025 and 2026.
+Downtrend patterns were the worst group (−0.22R), which the regime gate blocks. Caveats: survivorship
+bias (today's stock list), sector proxy, no delivery / deals / results calendar historically.
+
 ## Settings
 
 `config.yaml` → `swing:` (see `config.yaml.example`), overridden from the tab (Risk settings →

@@ -6055,7 +6055,8 @@ async function swRenderScore() {
         ${Object.entries(g).map(([k, s]) => `<tr><td><b>${swEsc(k)}</b></td><td class="r">${s.suggested}</td><td class="r">${s.triggered} <small>${s.trigger_rate ?? '—'}%</small></td>
         <td class="r">${s.closed}</td><td class="r">${s.win_rate ?? '—'}</td><td class="r">${s.avg_r ?? '—'}</td><td class="r">${s.profit_factor ?? '—'}</td>
         <td class="r ${s.total_r >= 0 ? 'sw-pos' : 'sw-neg'}">${s.total_r}</td><td>${edge(s.edge)}</td></tr>`).join('') || '<tr><td colspan="9" class="sw-muted">No data yet</td></tr>'}</tbody></table></div>`;
-    body.innerHTML = `<p class="sw-intro">Every setup the dashboard suggests (Ready / Breakout, grade B or better) has its plan frozen on that day and is
+    body.innerHTML = `<section id="sw-bt" class="sw-bt"></section>
+        <p class="sw-intro">Every setup the dashboard suggests (Ready / Breakout, grade B or better) has its plan frozen on that day and is
         replayed on the candles that followed — honestly: gap-ups fill at the open, gap-downs through the stop fill at the open, and if the stop and target are hit on the same day the stop counts.
         Model: half booked at T1 (2R) with the stop moved to breakeven, the rest to T2; entries must trigger within ${a.rules.max_wait_days} sessions; time stop ${a.rules.max_hold_days} sessions.</p>
         <div class="sw-kpis">
@@ -6073,19 +6074,78 @@ async function swRenderScore() {
         <h4 class="sw-h4">By setup</h4>${grp('Setup', a.by_setup)}
         <h4 class="sw-h4">By grade</h4>${grp('Grade', a.by_tier)}
         <h4 class="sw-h4">By market regime</h4>${grp('Regime', a.by_regime)}
+        <h4 class="sw-h4">By entry type <small class="sw-muted">— buy-stop at the pivot vs buying the day after a breakout</small></h4>${grp('Entry', a.by_entry_type || {})}
+        <h4 class="sw-h4">By stop width <small class="sw-muted">— distance from entry to stop</small></h4>${grp('Stop', a.by_stop_width || {})}
         <h4 class="sw-h4">Your real trades (${a.real_trades.live} live, ${a.real_trades.paper} paper)</h4>
         <div class="sw-kpis">${kpi('Closed', a.real_trades.closed)}${kpi('Win rate', a.real_trades.win_rate != null ? a.real_trades.win_rate + '%' : null)}
             ${kpi('Avg R', a.real_trades.avg_r)}${kpi('P&L', swInr(a.real_trades.pnl))}</div>
         <h4 class="sw-h4">Recent suggestions</h4>
         <div class="sw-table-wrap"><table class="sw-table"><thead><tr><th>Date</th><th>Stock</th><th>Setup</th><th>Grade</th><th>Outcome</th>
-            <th class="r">Entry</th><th class="r">Fill</th><th class="r">Exit</th><th class="r">R</th><th class="r">Best / worst</th><th class="r">Days</th></tr></thead><tbody>
+            <th class="r">Entry</th><th class="r">LTP</th><th class="r">vs entry</th><th class="r">Fill</th><th class="r">Exit</th><th class="r">R</th><th class="r">Best / worst</th><th class="r">Days</th></tr></thead><tbody>
             ${a.recent.map(r => `<tr><td>${swEsc(r.suggested_on)}</td><td><b>${swEsc(r.symbol)}</b>${r.top_pick ? ' ★' : ''}</td><td>${swEsc(r.setup)}</td><td>${swEsc(r.tier || '')}</td>
                 <td><span class="sw-out sw-out--${swEsc(r.status)}">${swEsc((r.status || '').replace('_', ' '))}</span></td>
-                <td class="r">${swRs(r.entry)}</td><td class="r">${swRs(r.fill)}</td><td class="r">${swRs(r.exit_price)}</td>
+                <td class="r">${swRs(r.entry)}</td>
+                <td class="r" title="${r.ltp_live ? 'Live price' : 'Last close'}">${swRs(r.ltp)}${r.ltp_live ? ' <small class="sw-pos">●</small>' : ''}</td>
+                <td class="r ${r.vs_entry_pct > 0 ? 'sw-pos' : r.vs_entry_pct < 0 ? 'sw-neg' : ''}">${r.vs_entry_pct != null ? swPct(r.vs_entry_pct) : '—'}</td>
+                <td class="r">${swRs(r.fill)}</td><td class="r">${swRs(r.exit_price)}</td>
                 <td class="r ${r.r > 0 ? 'sw-pos' : r.r < 0 ? 'sw-neg' : ''}">${swR(r.r)}</td>
                 <td class="r sw-muted">${r.mfe_r != null ? `${swR(r.mfe_r)} / ${swR(r.mae_r)}` : '—'}</td><td class="r">${r.days_held ?? '—'}</td></tr>`).join('')
-                || '<tr><td colspan="11" class="sw-muted">Suggestions appear here from the first scan; outcomes fill in over the following days.</td></tr>'}
+                || '<tr><td colspan="13" class="sw-muted">Suggestions appear here from the first scan; outcomes fill in over the following days.</td></tr>'}
         </tbody></table></div>`;
+    swLoadBacktest();
+}
+
+// ── historical backtest panel ──
+let _swBtPoll = 0;
+
+async function swLoadBacktest() {
+    const box = document.getElementById('sw-bt');
+    if (!box) return;
+    let d;
+    try { d = await swJson('/api/swing/backtest'); } catch (e) { box.innerHTML = ''; return; }
+    const st = d.status || {}, res = d.result || {};
+    const admin = isAdminUser();
+    const head = `<div class="sw-section-head"><h3>Historical backtest <small class="sw-muted">— the full pipeline replayed on past sessions</small></h3>
+        <span>${st.running ? `<span class="sw-muted">${swEsc(st.phase)} · ${st.done}/${st.total}</span>`
+            : (admin ? `<button type="button" class="tf-btn" onclick="swRunBacktest()">${res.generated_at ? 'Re-run' : 'Run'} backtest (~10 min)</button>` : '')}</span></div>`;
+    clearTimeout(_swBtPoll);
+    if (st.running) _swBtPoll = setTimeout(() => { if (_swView === 'score') swLoadBacktest(); }, 4000);
+    if (st.error) { box.innerHTML = head + `<div class="sw-alert sw-alert--err">Backtest failed: ${swEsc(st.error)}</div>`; return; }
+    if (!res.generated_at) {
+        box.innerHTML = head + `<p class="sw-intro">Replays the live scoring and Top-picks rules day by day on up to 2 years of history
+            (RS rating, market regime, sector strength, regime gate, sector cap) using only data available on each day, and replays every plan
+            with the same honest rules as below. It answers: do Top picks actually beat the raw patterns?</p>`;
+        return;
+    }
+    const p = res.period || {};
+    const row = (name, s) => `<tr><td><b>${swEsc(name)}</b></td><td class="r">${s.suggested}</td><td class="r">${s.trigger_rate ?? '—'}%</td>
+        <td class="r">${s.closed}</td><td class="r">${s.win_rate ?? '—'}</td><td class="r ${s.avg_r > 0 ? 'sw-pos' : s.avg_r < 0 ? 'sw-neg' : ''}">${s.avg_r ?? '—'}</td>
+        <td class="r">${s.profit_factor ?? '—'}</td><td class="r ${s.total_r >= 0 ? 'sw-pos' : 'sw-neg'}">${s.total_r}</td>
+        <td>${s.edge ? `<span class="sw-edge sw-edge--${s.edge}">${{ positive: 'Edge', thin: 'Thin edge', negative: 'No edge' }[s.edge]}</span>` : '<span class="sw-muted">few trades</span>'}</td></tr>`;
+    const table = (title, obj) => `<div class="sw-table-wrap"><table class="sw-table"><thead><tr><th>${title}</th><th class="r">Signals</th><th class="r">Triggered</th>
+        <th class="r">Closed</th><th class="r">Win %</th><th class="r">Avg R</th><th class="r">PF</th><th class="r">Total R</th><th>Verdict</th></tr></thead>
+        <tbody>${Object.entries(obj || {}).filter(([, s]) => s.suggested).map(([k, s]) => row(k, s)).join('')}</tbody></table></div>`;
+    const years = Object.entries(res.by_year || {}).flatMap(([y, v]) => [[`${y} — all`, v.all], [`${y} — top picks`, v.picks]]);
+    const g = res.groups || {}, tp = g['Top picks'] || {}, all = g['All patterns (ready / breakout)'] || {};
+    const verdict = tp.closed >= 15
+        ? (tp.avg_r > (all.avg_r ?? 0) + 0.1 ? `Top picks beat the raw patterns by ${(tp.avg_r - all.avg_r).toFixed(2)}R per trade.`
+            : 'Top picks did NOT clearly beat the raw patterns: the scoring is not adding an edge yet.')
+        : 'Too few closed Top picks for a verdict.';
+    box.innerHTML = head + `<p class="sw-intro"><b>${swEsc(verdict)}</b> Period ${swEsc(p.from)} → ${swEsc(p.to)}, ${p.replay_days} replay days,
+        ~${p.avg_universe} liquid stocks per day; regime days: ${Object.entries(p.regime_days || {}).map(([k, v]) => `${k} ${v}`).join(', ')}.
+        Run ${swEsc(res.generated_at)} in ${Math.round(res.seconds / 60)} min.</p>
+        ${table('Selection', g)}
+        <details class="sw-bt-more"><summary>By setup, regime, entry type and year</summary>
+            ${table('Setup', res.by_setup)}${table('Regime', res.by_regime)}${table('Entry (status at signal)', res.by_entry)}
+            ${table('Year', Object.fromEntries(years))}</details>
+        ${res.curve?.length > 1 ? swCurve(res.curve).replace('Cumulative result in R (closed suggestions, by exit date)', 'Top picks: cumulative R in the backtest') : ''}
+        <ul class="sw-bt-caveats">${(res.caveats || []).map(c => `<li>${swEsc(c)}</li>`).join('')}</ul>`;
+}
+
+async function swRunBacktest() {
+    if (!confirm('Replay the swing pipeline on 2 years of history? It takes about 10 minutes and runs in the background.')) return;
+    try { await swJson('/api/swing/backtest/run', { method: 'POST' }); } catch (e) { alert(e.message); return; }
+    swLoadBacktest();
 }
 
 function swCurve(curve) {

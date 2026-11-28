@@ -2846,3 +2846,10 @@ body {
 .sw-chart-note { position: absolute; left: 6px; bottom: 3px; font-size: 0.56rem; color: var(--text-muted); padding: 0 4px;
     border-radius: 4px; background: var(--chart-bg); }
 .sw-l-entry, .sw-l-stop, .sw-l-t1, .sw-l-t2 { fill: none; }
+
+.sw-bt { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--bg-surface); }
+.sw-bt:empty { display: none; }
+.sw-bt-more summary { cursor: pointer; font-size: 0.72rem; font-weight: 700; color: var(--accent); margin: 4px 0; }
+.sw-bt-more > * + * { margin-top: 8px; }
+.sw-bt-caveats { font-size: 0.64rem; color: var(--text-muted); padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }

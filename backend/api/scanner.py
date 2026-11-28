@@ -560,30 +560,6 @@ async def get_option_analysis(
         or (idx_cfg or {}).get("exchange_segment")
         or "NSE_EQ"
     )
-    idx_cfg = _get_index_config_for_signal(signal)
-    segment = (
-        (idx_cfg or {}).get("option_segment")
-        or (idx_cfg or {}).get("exchange_segment")
-        or "NSE_EQ"
-    )
-    idx_cfg = _get_index_config_for_signal(signal)
-    segment = (
-        (idx_cfg or {}).get("option_segment")
-        or (idx_cfg or {}).get("exchange_segment")
-        or "NSE_EQ"
-    )
-    idx_cfg = _get_index_config_for_signal(signal)
-    segment = (
-        (idx_cfg or {}).get("option_segment")
-        or (idx_cfg or {}).get("exchange_segment")
-        or "NSE_EQ"
-    )
-    idx_cfg = _get_index_config_for_signal(signal)
-    segment = (
-        (idx_cfg or {}).get("option_segment")
-        or (idx_cfg or {}).get("exchange_segment")
-        or "NSE_EQ"
-    )
 
     client = DhanClient()
     try:
@@ -1026,6 +1002,13 @@ async def get_expiry_scores(
     instrument = db.query(Instrument).filter(
         Instrument.security_id == signal.security_id
     ).first()
+
+    idx_cfg = _get_index_config_for_signal(signal)
+    segment = (
+        (idx_cfg or {}).get("option_segment")
+        or (idx_cfg or {}).get("exchange_segment")
+        or "NSE_EQ"
+    )
 
     client = DhanClient()
     try:

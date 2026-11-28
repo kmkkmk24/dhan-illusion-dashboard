@@ -65,31 +65,58 @@
         <nav class="sidebar-nav">
             <div onclick="switchTab('sectors')" id="tab-sectors" class="nav-item active">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16l4-8 4 4 4-6"/></svg>
-                <span>Sectors</span>
+                <span>Sector Analysis</span>
             </div>
-            <div onclick="switchTab('market-direction')" id="tab-market-direction" class="nav-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 3v18h18"/><path d="M6 14l4-4 3 2 5-6"/><circle cx="18" cy="6" r="1.5"/>
-                </svg>
-                <span>Market Direction</span>
+            <div onclick="switchTab('technofunda')" id="tab-technofunda" class="nav-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 13l2-2 1.5 1.5L14 9"/></svg>
+                <span>TechnoFunda Analysis</span>
             </div>
-            <div onclick="switchTab('index')" id="tab-index" class="nav-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 4-6"/></svg>
-                <span>Index Trading</span>
+            <div class="nav-group" id="group-longterm" data-group="longterm">
+                <div class="nav-item nav-group-head" tabindex="0" aria-haspopup="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+                    <span>Long Term</span>
+                    <svg class="nav-group-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </div>
+                <div class="nav-submenu" data-group="longterm" role="menu" aria-label="Long Term">
+                    <div class="nav-submenu-title">Long Term</div>
+                    <div onclick="switchTab('swing')" id="tab-swing" class="nav-item nav-sub-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l3-9 4 18 3-9h4"/></svg>
+                        <span>Swing Trades</span>
+                    </div>
+                    <div class="nav-sub-sub" data-parent="swing" role="group" aria-label="Swing setups">
+                        <button type="button" onclick="openSwing('VCP')">VCP setup</button>
+                        <button type="button" onclick="openSwing('FLAG')">Flag setup</button>
+                        <button type="button" onclick="openSwing('IPO')">IPO setup</button>
+                    </div>
+                    <div onclick="switchTab('value')" id="tab-value" class="nav-item nav-sub-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 3v18"/>
+                        </svg>
+                        <span>Value Investing</span>
+                    </div>
+                    <div onclick="switchTab('ipos')" id="tab-ipos" class="nav-item nav-sub-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.4 7.2 16.9l.9-5.4L4.2 7.7l5.4-.8z"/><path d="M5 21h14"/></svg>
+                        <span>IPOs</span>
+                    </div>
+                </div>
             </div>
-            <div onclick="switchTab('fno')" id="tab-fno" class="nav-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/></svg>
-                <span>Stock Options</span>
-            </div>
-            <div onclick="switchTab('swing')" id="tab-swing" class="nav-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l3-9 4 18 3-9h4"/></svg>
-                <span>Swing Trades</span>
-            </div>
-            <div onclick="switchTab('value')" id="tab-value" class="nav-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 3v18"/>
-                </svg>
-                <span>Value Investing</span>
+            <div class="nav-group" id="group-fo" data-group="fo">
+                <div class="nav-item nav-group-head" tabindex="0" aria-haspopup="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
+                    <span>Futures &amp; Options</span>
+                    <svg class="nav-group-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </div>
+                <div class="nav-submenu" data-group="fo" role="menu" aria-label="Futures &amp; Options">
+                    <div class="nav-submenu-title">Futures &amp; Options</div>
+                    <div onclick="switchTab('index')" id="tab-index" class="nav-item nav-sub-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 4-6"/></svg>
+                        <span>Index Trading</span>
+                    </div>
+                    <div onclick="switchTab('fno')" id="tab-fno" class="nav-item nav-sub-item">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+                        <span>Stock Options</span>
+                    </div>
+                </div>
             </div>
             <div onclick="switchTab('journal')" id="tab-journal" class="nav-item">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 2v4M16 2v4M4 10h16"/></svg>
@@ -136,116 +163,326 @@
     <!-- Main Content -->
     <main class="flex-1 overflow-hidden flex flex-col min-h-0" style="padding:12px 16px">
 
-        <!-- Sector Analysis Tab -->
-        <section id="content-sectors" class="tab-content flex flex-col flex-1 overflow-hidden">
-            <div class="flex items-center justify-between mb-2 flex-shrink-0">
-                <h2 class="text-sm font-bold" style="color:var(--text-heading)">Sector Analysis</h2>
-                <div class="flex items-center gap-2">
-                    <span id="sector-tab-status" class="text-2xs" style="color:var(--text-muted)"></span>
-                    <button onclick="toggleSectorTelegramOnRefresh()" id="btn-sector-telegram"
-                        class="btn-secondary px-2 py-1 rounded-lg text-2xs" title="Send Telegram after refresh">T</button>
-                    <button onclick="runSectorAnalysisFromTab()" id="btn-refresh-sectors"
-                        class="btn-primary px-3 py-1 rounded-lg text-2xs">Refresh Sectors</button>
+        <!-- TechnoFunda Analysis Tab -->
+        <section id="content-technofunda" class="tab-content hidden flex flex-col flex-1 overflow-auto min-h-0">
+            <div class="tf-page">
+                <header class="tf-header">
+                    <div>
+                        <h2 class="tf-title">TechnoFunda Analysis</h2>
+                        <p class="tf-subtitle">Search any NSE stock for a combined fundamental and technical deep dive</p>
+                    </div>
+                    <span id="tf-quota" class="tf-quota" title="Tapetide free plan: 50 tool calls per day, shared with the Value Investing tab"></span>
+                </header>
+
+                <div class="tf-search" id="tf-search">
+                    <svg class="tf-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                    <input id="tf-search-input" type="text" autocomplete="off" spellcheck="false"
+                        placeholder="Search by symbol or company name, e.g. TCS, Infosys, HDFC Bank"
+                        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tf-suggest">
+                    <button type="button" id="tf-analyze-btn" class="tf-btn tf-btn--primary" onclick="tfAnalyzeFromInput()">Analyze</button>
+                    <div id="tf-suggest" class="tf-suggest" role="listbox" hidden></div>
                 </div>
+                <div id="tf-recent" class="tf-recent"></div>
+
+                <div id="tf-report" aria-live="polite"></div>
             </div>
-            <div class="flex gap-3 flex-1 overflow-hidden">
-                <div id="sectors-table-wrap" class="w-1/2 flex-shrink-0 overflow-auto">
-                    <div id="sectors-table" class="glass-card overflow-hidden">
-                        <div class="p-10 text-center" style="color:var(--text-muted)">
-                            <p class="text-sm mb-1">No sector data yet</p>
-                            <p class="text-xs" style="color:var(--text-muted)">Click "Refresh Sectors" to run analysis.</p>
+        </section>
+
+        <!-- Sector Analysis Tab -->
+        <section id="content-sectors" class="tab-content flex flex-col flex-1 overflow-auto min-h-0">
+            <div class="sx-bg" aria-hidden="true">
+                <span class="sx-orb sx-orb--a"></span>
+                <span class="sx-orb sx-orb--b"></span>
+                <span class="sx-orb sx-orb--c"></span>
+            </div>
+
+            <div class="sx-page">
+                <header class="sx-hero sx-reveal" style="--d:0">
+                    <div>
+                        <p class="sx-eyebrow">Sector rotation</p>
+                        <h2 class="sx-title">Where the money is moving.</h2>
+                        <p class="sx-sub" id="sx-asof">Relative strength of every Nifty sector against Nifty 50.</p>
+                    </div>
+                    <div class="sx-hero-actions">
+                        <span id="sector-tab-status" class="sx-status" aria-live="polite"></span>
+                        <button type="button" id="btn-sector-telegram" class="sx-switch" role="switch" aria-checked="false"
+                            onclick="toggleSectorTelegramOnRefresh()" title="Send the sector report to Telegram after each refresh">
+                            <span class="sx-switch-track"><span class="sx-switch-thumb"></span></span>
+                            Telegram
+                        </button>
+                        <button type="button" id="btn-sx-guide" class="sx-btn" onclick="sxOpenGuide()">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg>
+                            How to read
+                        </button>
+                        <button type="button" id="btn-refresh-sectors" class="sx-btn sx-btn--primary" onclick="runSectorAnalysisFromTab()">
+                            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+                            Refresh
+                        </button>
+                    </div>
+                </header>
+
+                <div id="sx-kpis" class="sx-kpis sx-reveal" style="--d:1"></div>
+
+                <article class="sx-card sx-reveal" style="--d:2">
+                    <div class="sx-card-head">
+                        <div>
+                            <h3>Confirmed on Daily &amp; Weekly <button type="button" class="sx-info" data-help="agree" aria-label="About confirmed on daily and weekly" aria-expanded="false" aria-controls="sx-pop">i</button></h3>
+                            <p>Sectors in the same quadrant on both timeframes, a firmer reading than either one alone</p>
+                        </div>
+                        <span id="sx-agree-summary" class="sx-agree-summary"></span>
+                    </div>
+                    <div id="sx-agree"></div>
+                </article>
+
+                <div class="sx-grid">
+                    <article class="sx-card sx-reveal" style="--d:3">
+                        <div class="sx-card-head">
+                            <div>
+                                <h3>Rotation map <button type="button" class="sx-info" data-help="map" aria-label="About rotation map" aria-expanded="false" aria-controls="sx-pop">i</button></h3>
+                                <p>RS-Ratio (trend) vs RS-Momentum (acceleration) · tails show the recent path</p>
+                            </div>
+                            <div class="sx-seg" id="sx-tf" role="tablist">
+                                <span class="sx-seg-ink"></span>
+                                <button type="button" data-tf="daily" class="active" onclick="setRotationTimeframe('daily')">Daily</button>
+                                <button type="button" data-tf="weekly" onclick="setRotationTimeframe('weekly')">Weekly</button>
+                            </div>
+                        </div>
+                        <div class="sx-rrg-wrap" id="sx-rrg-wrap">
+                            <svg id="sx-rrg" role="img" aria-label="Relative rotation graph of Nifty sectors"></svg>
+                            <div id="sx-rrg-tip" class="sx-tip"></div>
+                        </div>
+                        <div class="sx-legend">
+                            <span>Sectors usually rotate clockwise: Improving → Leading → Weakening → Lagging</span>
+                        </div>
+                    </article>
+
+                    <article class="sx-card sx-flow-card sx-reveal" style="--d:4">
+                        <div class="sx-card-head">
+                            <div>
+                                <h3>Money flow <button type="button" class="sx-info" data-help="flow" aria-label="About money flow" aria-expanded="false" aria-controls="sx-pop">i</button></h3>
+                                <p>Where relative strength rotated on the latest bar</p>
+                            </div>
+                        </div>
+                        <div id="sx-flow" class="sx-flow"></div>
+                    </article>
+                </div>
+
+                <article class="sx-card sx-reveal" style="--d:5">
+                    <div class="sx-card-head">
+                        <div>
+                            <h3>Performance heatmap <button type="button" class="sx-info" data-help="heat" aria-label="About performance heatmap" aria-expanded="false" aria-controls="sx-pop">i</button></h3>
+                            <p>Absolute returns of each sector index · sorted by 1-month return</p>
                         </div>
                     </div>
+                    <div id="sx-heat" class="sx-heat"></div>
+                </article>
+
+                <article class="sx-card sx-reveal" style="--d:6">
+                    <div class="sx-card-head">
+                        <div>
+                            <h3>Momentum leaderboard <button type="button" class="sx-info" data-help="board" aria-label="About momentum leaderboard" aria-expanded="false" aria-controls="sx-pop">i</button></h3>
+                            <p>Multi-timeframe relative strength + price action · click a sector for details</p>
+                        </div>
+                    </div>
+                    <div id="sectors-table" class="sx-board"></div>
+                </article>
+            </div>
+
+            <div id="sx-scrim" class="sx-scrim" onclick="closeSectorStocks()"></div>
+            <aside id="sector-stocks-panel" class="sx-drawer" aria-hidden="true" aria-labelledby="sector-stocks-title">
+                <div class="sx-drawer-head">
+                    <div>
+                        <h3 id="sector-stocks-title"></h3>
+                        <div class="sx-sub" id="sx-drawer-tags"></div>
+                    </div>
+                    <div class="sx-drawer-actions">
+                        <button type="button" id="btn-sx-open-dhan" class="sx-btn sx-btn--sm" onclick="sxOpenInDhan()" title="Open TradingView on Dhan in a new tab">
+                            Open in Dhan
+                            <svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                        </button>
+                        <button type="button" class="sx-close" onclick="closeSectorStocks()" aria-label="Close">
+                            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        </button>
+                    </div>
                 </div>
-                <div id="sector-stocks-panel" class="w-1/2 flex-shrink-0 hidden overflow-hidden flex flex-col">
-                    <div class="flex items-center justify-between mb-1 flex-shrink-0">
-                        <h3 id="sector-stocks-title" class="text-xs font-semibold" style="color:var(--text-heading)"></h3>
-                        <button onclick="closeSectorStocks()" class="text-2xs" style="color:var(--text-muted);cursor:pointer">Close</button>
+                <div id="sx-drawer-msg" class="sx-drawer-msg" aria-live="polite" hidden></div>
+                <div id="sx-drawer-stats" class="sx-stats"></div>
+                <div class="sx-chart sx-chart--link" role="button" tabindex="0" onclick="sxOpenInDhan()"
+                    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sxOpenInDhan();}"
+                    aria-label="Open TradingView on Dhan in a new tab">
+                    <canvas id="sector-chart"></canvas>
+                    <span class="sx-chart-hint">Open in Dhan ↗</span>
+                </div>
+                <div id="sector-stocks-list" class="sx-stocks"></div>
+
+            </aside>
+
+            <!-- Info popover (shared by all ⓘ buttons) -->
+            <div id="sx-pop" class="sx-pop" role="dialog" aria-label="Panel help" hidden></div>
+
+            <!-- Full "How to read" guide -->
+            <div id="sx-guide-scrim" class="sx-scrim sx-guide-scrim" onclick="sxCloseGuide()"></div>
+            <div id="sx-guide" class="sx-guide" role="dialog" aria-modal="true" aria-labelledby="sx-guide-title" hidden>
+                <div class="sx-guide-head">
+                    <div>
+                        <p class="sx-eyebrow">Guide</p>
+                        <h3 id="sx-guide-title">How to read the Sectors tab</h3>
                     </div>
-                    <div class="glass-card-sm p-1.5 mb-1 flex-shrink-0" style="height:220px">
-                        <canvas id="sector-chart"></canvas>
-                    </div>
-                    <div id="sector-stocks-list" class="glass-card-sm overflow-auto flex-1"></div>
+                    <button type="button" class="sx-close" onclick="sxCloseGuide()" aria-label="Close guide">
+                        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                </div>
+                <div class="sx-guide-body">
+                    <section>
+                        <h4>What this tab tells you</h4>
+                        <p>Which Nifty sectors are gaining strength compared with the overall market, which are losing it, and how that is <b>changing</b>. Every measure compares a sector index with <b>Nifty 50</b>, so "strong" always means "stronger than the market".</p>
+                    </section>
+
+                    <section>
+                        <h4>1 · Two measurements</h4>
+                        <div class="sx-guide-pair">
+                            <div><b>RS-Ratio</b><span>Is the sector beating Nifty 50? Above 100 = yes, below = no. Further from 100 = by more.</span></div>
+                            <div><b>RS-Momentum</b><span>Is that getting better or worse? Above 100 = relative strength improving, below = fading.</span></div>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h4>2 · Four quadrants and the cycle</h4>
+                        <div class="sx-cycle" aria-hidden="true">
+                            <span class="sx-cycle-q" data-q="Improving"><b>Improving</b><small>behind · catching up</small></span>
+                            <span class="sx-cycle-arrow">→</span>
+                            <span class="sx-cycle-q" data-q="Leading"><b>Leading</b><small>ahead · gaining</small></span>
+                            <span class="sx-cycle-arrow">↑</span>
+                            <span class="sx-cycle-center">Nifty 50<br>= 100</span>
+                            <span class="sx-cycle-arrow">↓</span>
+                            <span class="sx-cycle-q" data-q="Lagging"><b>Lagging</b><small>behind · falling back</small></span>
+                            <span class="sx-cycle-arrow">←</span>
+                            <span class="sx-cycle-q" data-q="Weakening"><b>Weakening</b><small>ahead · fading</small></span>
+                        </div>
+                        <p>Sectors usually travel <b>clockwise</b>: Improving → Leading → Weakening → Lagging → Improving. That is the "rotation". It is a tendency, not a rule: a sector can turn back, e.g. from Improving straight back to Lagging.</p>
+                    </section>
+
+                    <section>
+                        <h4>3 · The panels</h4>
+                        <dl class="sx-guide-list">
+                            <dt>Quadrant tiles</dt>
+                            <dd>How many sectors sit in each quadrant right now, and which ones. Many sectors in <b>Improving</b> means strength is broadening; leaders sliding into <b>Weakening</b> is the first warning that leadership is changing.</dd>
+                            <dt>Confirmed on Daily &amp; Weekly</dt>
+                            <dd>Sectors in the <b>same quadrant on both</b> timeframes: the Daily-vs-Weekly cross-check done for you. Sectors where the two disagree are listed under <b>mixed readings</b>.</dd>
+                            <dt>Rotation map</dt>
+                            <dd>The same quadrants as a picture. Each dot is a sector's latest position; its tail shows where it came from. Look at <b>where</b> a dot is (which quadrant, how far from the centre) and <b>where it is heading</b> (direction of the tail).</dd>
+                            <dt>Money flow</dt>
+                            <dd>The biggest movers on the latest bar: sectors rotating <b>in</b> (relative strength rising) and <b>out</b> (falling), including quadrant changes such as "Lagging → Improving". This is where new rotations show up first.</dd>
+                            <dt>Performance heatmap</dt>
+                            <dd>Plain returns over 1 day, 1 week, 1 month and 3 months. Use it to check the <b>absolute</b> move behind a relative reading.</dd>
+                            <dt>Momentum leaderboard</dt>
+                            <dd>A 0–100 score per sector (50% relative strength across hourly/daily/weekly/monthly + 50% price action such as EMAs and higher highs). The score says how strong a sector is <b>now</b>; the map says whether that is <b>improving or fading</b>.</dd>
+                            <dt>Detail panel</dt>
+                            <dd>Click any sector anywhere to see its score, recent returns, weekly chart and the stocks in it, including any active scanner signals.</dd>
+                        </dl>
+                    </section>
+
+                    <section>
+                        <h4>4 · A simple way to use it</h4>
+                        <ol class="sx-guide-steps">
+                            <li><b>Start with what's confirmed.</b> The <b>Confirmed on Daily &amp; Weekly</b> panel lists sectors whose short- and longer-term readings agree. Leading or Improving on both are the firmest strength readings.</li>
+                            <li><b>See where they're heading.</b> On the map, switch between Weekly (bigger trend) and Daily (timing) to see each sector's direction. Treat mixed readings with more caution.</li>
+                            <li><b>What's changing: Money flow.</b> Note sectors rotating in, and any quadrant changes on the latest bar.</li>
+                            <li><b>Reality check: Heatmap.</b> Confirm the actual returns. Relative strength in a falling market can still mean falling prices.</li>
+                            <li><b>Drill down: Leaderboard and detail panel.</b> Open the sectors you shortlisted, check the score and chart, and look at their stocks and signals.</li>
+                        </ol>
+                    </section>
+
+                    <section>
+                        <h4>5 · Keep in mind</h4>
+                        <ul class="sx-guide-notes">
+                            <li><b>Relative, not absolute.</b> "Leading" means outperforming Nifty, not necessarily rising.</li>
+                            <li><b>Near the lines is noisy.</b> A dot close to 100 on either axis can switch quadrant on a small move; check the map, not just the tile.</li>
+                            <li><b>"Money flow" is relative strength.</b> Index data has no volume, so it shows performance rotating between sectors, not traded money.</li>
+                            <li><b>Readings describe the market; they are not trade signals.</b> Use them to decide where to look, then judge individual stocks on their own setups.</li>
+                            <li><b>Freshness.</b> Data updates when you press <b>Refresh</b> (and on the scheduled daily sector report). The date under the title shows which session it covers.</li>
+                        </ul>
+                    </section>
                 </div>
             </div>
         </section>
 
-        <!-- Market Direction Tab -->
-        <section id="content-market-direction" class="tab-content hidden flex flex-col flex-1 overflow-auto">
-            <div class="flex items-center justify-between mb-2 flex-shrink-0">
-                <div>
-                    <h2 class="text-sm font-bold" style="color:var(--text-heading)">Market Direction</h2>
-                    <p class="text-2xs" style="color:var(--text-muted)">NIFTY + SENSEX trend prediction using multi-timeframe technical analysis</p>
-                </div>
-                <button onclick="loadMarketDirection(true)" id="btn-market-direction-refresh"
-                    class="btn-primary px-3 py-1 rounded-lg text-2xs">Refresh</button>
+        <!-- IPOs Tab -->
+        <section id="content-ipos" class="tab-content hidden flex flex-col flex-1 overflow-auto min-h-0">
+            <div class="sx-bg" aria-hidden="true">
+                <span class="sx-orb sx-orb--a"></span>
+                <span class="sx-orb sx-orb--b"></span>
+                <span class="sx-orb sx-orb--c"></span>
             </div>
-            <div class="mb-2">
-                <span id="market-direction-status" class="text-2xs" style="color:var(--text-muted)"></span>
-            </div>
-            <div class="filter-pills mb-2 flex-shrink-0" id="market-direction-subtab">
-                <button class="filter-pill active" data-value="today" onclick="switchMarketDirectionSubTab('today', this)">Today</button>
-                <button class="filter-pill" data-value="tomorrow" onclick="switchMarketDirectionSubTab('tomorrow', this)">Tomorrow</button>
-                <button class="filter-pill" data-value="history" onclick="switchMarketDirectionSubTab('history', this)">History</button>
-            </div>
-            <div id="market-direction-content" class="glass-card p-3 overflow-auto flex-1">
-                <div class="p-8 text-center text-2xs" style="color:var(--text-muted)">Loading market direction...</div>
+            <div class="sx-page">
+                <header class="sx-hero sx-reveal" style="--d:0">
+                    <div>
+                        <p class="sx-eyebrow">IPO tracker</p>
+                        <h2 class="sx-title">New listings near their highs.</h2>
+                        <p class="sx-sub" id="ipo-asof">Main-board IPOs listed on NSE since Nov 2021, measured against their all-time high. New listings are added on every refresh.</p>
+                    </div>
+                    <div class="sx-hero-actions">
+                        <span id="ipo-status" class="sx-status" aria-live="polite"></span>
+                        <button type="button" id="btn-ipo-refresh" class="sx-btn sx-btn--primary" onclick="ipoRefresh()">
+                            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+                            Refresh
+                        </button>
+                    </div>
+                </header>
+
+                <div id="ipo-years" class="ipo-years sx-reveal" style="--d:1"></div>
+
+                <article class="sx-card sx-reveal" style="--d:2">
+                    <div class="ipo-toolbar">
+                        <div class="sx-seg" id="ipo-band" role="tablist" aria-label="Distance from all-time high">
+                            <span class="sx-seg-ink"></span>
+                            <button type="button" data-band="all" class="active" onclick="ipoSetBand('all')">All</button>
+                            <button type="button" data-band="at_ath" onclick="ipoSetBand('at_ath')">At ATH</button>
+                            <button type="button" data-band="near" onclick="ipoSetBand('near')">&lt;15% below ATH</button>
+                        </div>
+                        <label class="ipo-check"><input type="checkbox" id="ipo-fno" onchange="ipoRender()"> F&amp;O only</label>
+                        <input type="search" id="ipo-search" class="ipo-search" placeholder="Search stock or company" oninput="ipoRender()">
+                        <span id="ipo-count" class="ipo-count"></span>
+                    </div>
+                    <div id="ipo-table" class="ipo-table"></div>
+                    <p class="ipo-foot">At ATH = close within 2% of the highest price since listing. &lt;15% below ATH includes At ATH.
+                        ATH uses daily highs from Dhan since the listing day. Click a row to open TradingView on Dhan (the symbol is copied).</p>
+                </article>
             </div>
         </section>
+
 
         <!-- Swing Trades Tab -->
         <section id="content-swing" class="tab-content hidden flex flex-col flex-1 overflow-hidden">
-            <div class="flex items-center justify-between mb-2 flex-shrink-0">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-xs font-bold" style="color:var(--text-heading)">Enhanced VCP Scanner</h2>
-                    <span class="text-2xs" style="color:var(--text-muted)">Progressive Contractions • Sector-First • Volume Analysis</span>
-                </div>
-                <div class="flex items-center gap-3">
-                    <div class="filter-pills" id="swing-status-filter">
-                        <button class="filter-pill" data-value="" onclick="togglePill(this,'swing')">All</button>
-                        <button class="filter-pill active" data-value="active" onclick="togglePill(this,'swing')">Active</button>
-                        <button class="filter-pill" data-value="exploded" onclick="togglePill(this,'swing')">Exploded</button>
-                        <button class="filter-pill" data-value="invalidated" onclick="togglePill(this,'swing')">Invalid</button>
-                        <button class="filter-pill" data-value="dismissed" onclick="togglePill(this,'swing')">Dismissed</button>
+            <div class="sw-root">
+                <header class="sw-head">
+                    <div class="sw-title">
+                        <h2>Swing Trades</h2>
+                        <p>VCP · Flag · IPO base &mdash; strong stocks in strong sectors, bought at the breakout with a tight stop</p>
                     </div>
-                    <div class="filter-pills" id="swing-score-filter">
-                        <button class="filter-pill active" data-value="" onclick="togglePill(this,'swing')">Any</button>
-                        <button class="filter-pill" data-value="60" onclick="togglePill(this,'swing')">&gt;60%</button>
-                        <button class="filter-pill" data-value="70" onclick="togglePill(this,'swing')">&gt;70%</button>
-                        <button class="filter-pill" data-value="80" onclick="togglePill(this,'swing')">&gt;80%</button>
+                    <div class="sw-head-right">
+                        <span id="sw-regime-chip" class="sw-chip">Market: —</span>
+                        <span id="sw-asof" class="sw-muted"></span>
+                        <button type="button" class="tf-btn" onclick="swOpenSettings()" title="Capital and risk per trade (used for position size)">Risk settings</button>
+                        <button type="button" id="sw-scan-btn" class="tf-btn tf-btn--primary" onclick="swScan()">Run scan</button>
                     </div>
-                    <button onclick="runSwingScan()" id="btn-swing-scan" class="btn-primary px-3 py-1 rounded-lg text-2xs" title="Run new VCP scan to find patterns">
-                        🔍 Scan VCP
-                    </button>
-                    <div class="h-4 w-px" style="background:rgba(255,255,255,0.1)"></div>
-                    <button onclick="refreshSwingSignals()" id="btn-refresh-swing" class="btn-secondary px-3 py-1 rounded-lg text-2xs" title="Refresh signals and prices">
-                        ↻ Refresh
-                    </button>
-                </div>
+                </header>
+                <div id="sw-progress" class="sw-progress" hidden><div class="sw-progress-bar"><i id="sw-progress-fill"></i></div><span id="sw-progress-text"></span></div>
+                <nav class="sw-tabs" role="tablist" aria-label="Swing views">
+                    <button type="button" role="tab" data-view="picks" onclick="swView('picks')">Top picks <b id="sw-n-picks"></b></button>
+                    <button type="button" role="tab" data-view="VCP" onclick="swView('VCP')">VCP setup <b id="sw-n-VCP"></b></button>
+                    <button type="button" role="tab" data-view="FLAG" onclick="swView('FLAG')">Flag setup <b id="sw-n-FLAG"></b></button>
+                    <button type="button" role="tab" data-view="IPO" onclick="swView('IPO')">IPO setup <b id="sw-n-IPO"></b></button>
+                    <button type="button" role="tab" data-view="trades" onclick="swView('trades')">My trades <b id="sw-n-trades"></b></button>
+                    <button type="button" role="tab" data-view="score" onclick="swView('score')">Scorecard</button>
+                </nav>
+                <div id="sw-body" class="sw-body"></div>
             </div>
 
-            <!-- VCP Pattern Info Panel -->
-            <div id="vcp-info-panel" class="hidden mb-3 p-3 rounded-lg flex-shrink-0" style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2)">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-4">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-medium" style="color:#22c55e">VCP Criteria:</span>
-                            <span class="text-2xs" style="color:var(--text-muted)">Progressive contractions (15%→10%→5%) • Volume dry-up • Near 52-week highs • Strong sectors</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <span id="swing-scan-status" class="text-2xs" style="color:var(--text-muted)"></span>
-                        <span id="swing-last-updated" class="text-2xs" style="color:var(--text-muted)"></span>
-                        <button onclick="toggleVcpInfo()" class="text-2xs px-2 py-1 rounded" style="background:rgba(34,197,94,0.2);color:#22c55e">Hide Info</button>
-                    </div>
-                </div>
-            </div>
-            <div id="swing-signals-table" class="glass-card overflow-auto flex-1">
-                <div class="p-10 text-center" style="color:var(--text-muted)">
-                    <p class="text-sm mb-1">No signals yet</p>
-                    <p class="text-xs">Run your first scan from Settings, or wait for the scheduled scan.</p>
-                </div>
-            </div>
+            <dialog id="sw-dialog" class="sw-dialog" aria-labelledby="sw-dialog-title">
+                <form method="dialog" class="sw-dialog-x"><button aria-label="Close">&times;</button></form>
+                <div id="sw-dialog-body"></div>
+            </dialog>
         </section>
 
         <!-- F&O Tab -->
@@ -580,115 +817,149 @@
         </div>
 
         <!-- Settings Tab -->
-        <section id="content-settings" class="tab-content hidden flex flex-col flex-1 overflow-hidden">
-            <h2 class="text-sm font-bold mb-3 flex-shrink-0" style="color:var(--text-heading)">Settings</h2>
-            <div class="grid md:grid-cols-2 gap-3 overflow-auto flex-1">
-                <div class="glass-card p-4 md:col-span-2">
-                    <h3 class="text-sm font-semibold mb-2" style="color:var(--text-heading)">Run Scanner</h3>
-                    <p class="text-xs mb-3" style="color:var(--text-muted)">Swing scan: sector momentum first. F&O scan: directional on 75m candles.</p>
-                    <div class="flex gap-2 mb-3">
-                        <button onclick="runScan('swing')" id="btn-scan-swing" class="btn-primary px-3 py-1.5 rounded-lg text-xs">Scan Swing Trades</button>
-                        <button onclick="runScan('fno')" id="btn-scan-fno" class="btn-primary px-3 py-1.5 rounded-lg text-xs">Scan F&O Stocks</button>
-                        <button onclick="runSectorAnalysis()" id="btn-sector-analysis" class="btn-secondary px-3 py-1.5 rounded-lg text-xs">Sector Analysis Only</button>
+        <section id="content-settings" class="tab-content hidden flex flex-col flex-1 overflow-auto min-h-0">
+            <div class="st-page">
+                <header class="st-header">
+                    <div>
+                        <h2 class="st-title">Settings</h2>
+                        <p class="st-subtitle">Broker connection, market data and maintenance</p>
                     </div>
-                    <p id="scan-status" class="text-xs" style="color:var(--text-muted)"></p>
-                    <div id="sector-momentum" class="mt-3 hidden">
-                        <h4 class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--text-secondary)">Sector Momentum Rankings</h4>
-                        <div id="sector-list"></div>
-                    </div>
-                </div>
-                <div class="glass-card p-4">
-                    <h3 class="text-sm font-semibold mb-2" style="color:var(--text-heading)">Instruments</h3>
-                    <p class="text-xs mb-3" style="color:var(--text-muted)">Download the latest instrument master from Dhan HQ.</p>
-                    <button onclick="refreshInstruments()" id="btn-refresh-instruments" class="btn-primary px-3 py-1.5 rounded-lg text-xs">Refresh Instruments</button>
-                    <p id="instruments-status" class="text-xs mt-2" style="color:var(--text-muted)"></p>
-                </div>
-                <div class="glass-card p-4">
-                    <h3 class="text-sm font-semibold mb-2" style="color:var(--text-heading)">🔑 Dhan API Credentials</h3>
-                    <p class="text-xs mb-3" style="color:var(--text-muted)">Configure your Dhan API credentials for automatic token management</p>
-                    
-                    <!-- Credentials Form -->
-                    <div id="credentialsForm" class="space-y-3 mb-4">
-                        <div class="form-group">
-                            <label>Client ID:</label>
-                            <input type="text" id="clientId" placeholder="Your Dhan Client ID">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label>API Key:</label>
-                            <input type="text" id="apiKey" placeholder="Your API Key from Dhan Portal">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label>API Secret:</label>
-                            <div style="position: relative;">
-                                <input type="password" id="apiSecret" placeholder="Your API Secret" style="padding-right: 50px;">
-                                <button type="button" class="toggle-password" onclick="togglePassword('apiSecret')">👁️</button>
+                    <span id="st-conn-pill" class="st-pill"><span class="st-dot"></span>Checking connection…</span>
+                </header>
+
+                <div class="st-grid">
+                    <!-- ── Main column ── -->
+                    <div class="st-col">
+                        <article class="st-card">
+                            <div class="st-card-head">
+                                <span class="st-icon">
+                                    <svg viewBox="0 0 24 24"><path d="M2.6 18.6A2 2 0 0 0 2 20v2h4v-2h2v-2h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5"/></svg>
+                                </span>
+                                <div class="st-card-titles">
+                                    <h3>Dhan API credentials</h3>
+                                    <p>Stored encrypted on this machine. Used to generate the daily access token via TOTP.</p>
+                                </div>
                             </div>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label>Dhan PIN:</label>
-                            <div style="position: relative;">
-                                <input type="password" id="dhanPin" placeholder="Your 6-digit Dhan PIN" maxlength="6" style="padding-right: 50px;">
-                                <button type="button" class="toggle-password" onclick="togglePassword('dhanPin')">👁️</button>
+
+                            <div id="credentialsList" class="st-kv"></div>
+
+                            <form id="credentialsForm" class="st-form-grid" onsubmit="event.preventDefault(); saveCredentials();" autocomplete="off">
+                                <label class="st-field">
+                                    <span>Client ID</span>
+                                    <input type="text" id="clientId" placeholder="e.g. 1100012345" autocomplete="off">
+                                </label>
+                                <label class="st-field">
+                                    <span>API key</span>
+                                    <input type="text" id="apiKey" placeholder="From the DhanHQ portal" autocomplete="off">
+                                </label>
+                                <label class="st-field">
+                                    <span>API secret</span>
+                                    <div class="st-secret">
+                                        <input type="password" id="apiSecret" placeholder="API secret" autocomplete="new-password">
+                                        <button type="button" class="toggle-password" onclick="togglePassword('apiSecret')" aria-label="Show API secret"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                                    </div>
+                                </label>
+                                <label class="st-field">
+                                    <span>Dhan PIN</span>
+                                    <div class="st-secret">
+                                        <input type="password" id="dhanPin" placeholder="6 digits" maxlength="6" inputmode="numeric" autocomplete="new-password">
+                                        <button type="button" class="toggle-password" onclick="togglePassword('dhanPin')" aria-label="Show PIN"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                                    </div>
+                                </label>
+                                <label class="st-field st-field--wide">
+                                    <span>TOTP secret</span>
+                                    <div class="st-secret">
+                                        <input type="password" id="totpSecret" placeholder="Base32 secret from your authenticator setup" autocomplete="new-password">
+                                        <button type="button" class="toggle-password" onclick="togglePassword('totpSecret')" aria-label="Show TOTP secret"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                                    </div>
+                                </label>
+                            </form>
+
+                            <div id="credentialsStatus"></div>
+
+                            <div class="st-actions">
+                                <button type="button" onclick="clearCredentials()" id="btn-clear-credentials" class="st-btn st-btn--danger-ghost">Clear</button>
+                                <span class="st-spacer"></span>
+                                <button type="button" onclick="testCredentials()" id="btn-test-credentials" class="st-btn st-btn--ghost">Test</button>
+                                <button type="button" onclick="saveCredentials()" id="btn-save-credentials" class="st-btn st-btn--primary">Save credentials</button>
                             </div>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label>TOTP Secret:</label>
-                            <div style="position: relative;">
-                                <input type="password" id="totpSecret" placeholder="TOTP Secret from Authenticator App" style="padding-right: 50px;">
-                                <button type="button" class="toggle-password" onclick="togglePassword('totpSecret')">👁️</button>
+                        </article>
+
+                        <article class="st-card">
+                            <div class="st-card-head">
+                                <span class="st-icon">
+                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                                </span>
+                                <div class="st-card-titles">
+                                    <h3>Access token</h3>
+                                    <p>Checked at startup and renewed automatically every day at 06:00 IST.</p>
+                                </div>
                             </div>
-                        </div>
+                            <div id="st-token-state" class="st-kv"></div>
+                            <div id="token-status"></div>
+                            <div class="st-actions">
+                                <span class="st-spacer"></span>
+                                <button type="button" onclick="refreshDhanToken()" id="btn-refresh-token" class="st-btn st-btn--ghost">Renew now</button>
+                                <button type="button" onclick="generateTokenNow()" id="btn-generate-token" class="st-btn st-btn--primary">Generate new token</button>
+                            </div>
+                        </article>
                     </div>
-                    
-                    <!-- Action Buttons -->
-                    <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-                        <button onclick="testCredentials()" id="btn-test-credentials" class="btn-secondary" style="padding: 10px 16px; border-radius: 6px; font-size: 0.85em; font-weight: 500;">Test</button>
-                        <button onclick="saveCredentials()" id="btn-save-credentials" class="btn-primary" style="padding: 10px 16px; border-radius: 6px; font-size: 0.85em; font-weight: 500;">Save</button>
-                        <button onclick="clearCredentials()" id="btn-clear-credentials" class="btn-danger" style="padding: 10px 16px; border-radius: 6px; font-size: 0.85em; font-weight: 500;">Clear</button>
+
+                    <!-- ── Side column ── -->
+                    <div class="st-col">
+                        <article class="st-card">
+                            <div class="st-card-head">
+                                <span class="st-icon">
+                                    <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+                                </span>
+                                <div class="st-card-titles">
+                                    <h3>Instruments</h3>
+                                    <p>Dhan scrip master: symbols, security IDs and F&amp;O lot sizes.</p>
+                                </div>
+                                <button onclick="refreshInstruments()" id="btn-refresh-instruments" class="st-btn st-btn--ghost st-btn--sm">Refresh</button>
+                            </div>
+                            <div id="instruments-status"></div>
+                            <div class="st-search">
+                                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                <input type="text" id="instrument-search" placeholder="Search symbol, e.g. RELIANCE" oninput="debounceSearch(this.value)" autocomplete="off">
+                            </div>
+                            <div id="search-results" class="st-list"></div>
+                        </article>
+
+                        <article class="st-card">
+                            <div class="st-card-head">
+                                <span class="st-icon">
+                                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                                </span>
+                                <div class="st-card-titles">
+                                    <h3>Backups</h3>
+                                    <p>Snapshots of the trade database. A safety copy is taken before every restore.</p>
+                                </div>
+                            </div>
+                            <div id="backup-status"></div>
+                            <div class="st-actions st-actions--start">
+                                <button type="button" onclick="createBackup()" id="btn-backup-now" class="st-btn st-btn--primary st-btn--sm">Back up now</button>
+                                <button type="button" onclick="exportCSV()" id="btn-export-csv" class="st-btn st-btn--ghost st-btn--sm">Export trades CSV</button>
+                            </div>
+                            <div id="backup-list" class="st-list"></div>
+                        </article>
+
+                        <article class="st-card st-card--danger">
+                            <div class="st-card-head">
+                                <span class="st-icon st-icon--danger">
+                                    <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                                </span>
+                                <div class="st-card-titles">
+                                    <h3>Danger zone</h3>
+                                    <p>Delete every scanner signal and its history. Trades in the journal are kept. This cannot be undone.</p>
+                                </div>
+                            </div>
+                            <div class="st-actions st-actions--start">
+                                <button type="button" onclick="resetSignals()" id="btn-reset-signals" class="st-btn st-btn--danger st-btn--sm">Reset all signals</button>
+                            </div>
+                            <div id="reset-status"></div>
+                        </article>
                     </div>
-                    
-                    <!-- Status Display -->
-                    <div id="credentialsStatus" class="text-xs mb-3" style="color:var(--text-muted)"></div>
-                    
-                    <!-- Current Configuration -->
-                    <div id="currentCredentials" class="mb-3">
-                        <h4 class="text-xs font-medium mb-1" style="color:var(--text-heading)">Current Status:</h4>
-                        <div id="credentialsList" class="text-xs" style="color:var(--text-muted)"></div>
-                    </div>
-                    
-                    <!-- Manual Token Management -->
-                    <div class="border-t pt-3">
-                        <h4 class="text-xs font-medium mb-2" style="color:var(--text-heading)">Token Management:</h4>
-                        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                            <button onclick="generateTokenNow()" id="btn-generate-token" class="btn-primary" style="padding: 8px 12px; border-radius: 6px; font-size: 0.8em;">Generate Token</button>
-                            <button onclick="refreshDhanToken()" id="btn-refresh-token" class="btn-secondary" style="padding: 8px 12px; border-radius: 6px; font-size: 0.8em;">Refresh Token</button>
-                        </div>
-                        <p id="token-status" class="text-xs mt-2" style="color:var(--text-muted)"></p>
-                    </div>
-                </div>
-                <div class="glass-card p-4">
-                    <h3 class="text-sm font-semibold mb-2" style="color:var(--text-heading)">Database Backup</h3>
-                    <p class="text-xs mb-3" style="color:var(--text-muted)">Create a backup or restore from previous.</p>
-                    <div class="flex gap-2">
-                        <button onclick="createBackup()" class="btn-primary px-3 py-1.5 rounded-lg text-xs">Backup Now</button>
-                        <button onclick="exportCSV()" class="btn-secondary px-3 py-1.5 rounded-lg text-xs">Export CSV</button>
-                    </div>
-                    <div id="backup-list" class="mt-3"></div>
-                </div>
-                <div class="glass-card p-4" style="border-color:rgba(239,68,68,0.15)">
-                    <h3 class="text-sm font-semibold mb-2" style="color:#ef4444">Reset Signals</h3>
-                    <p class="text-xs mb-3" style="color:var(--text-muted)">Clear all signals and history. Cannot be undone.</p>
-                    <button onclick="resetSignals()" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;box-shadow:0 2px 10px rgba(239,68,68,0.25);cursor:pointer;font-family:'Quicksand',sans-serif;font-weight:600" class="px-3 py-1.5 rounded-lg text-xs transition-all hover:shadow-lg">Reset All Signals</button>
-                </div>
-                <div class="glass-card p-4">
-                    <h3 class="text-sm font-semibold mb-2" style="color:var(--text-heading)">Search Instruments</h3>
-                    <input type="text" id="instrument-search" placeholder="Search by symbol (e.g., RELIANCE, TCS)..."
-                        oninput="debounceSearch(this.value)" class="themed-input w-full rounded-lg px-3 py-2 text-xs focus:outline-none">
-                    <div id="search-results" class="mt-3"></div>
                 </div>
             </div>
         </section>

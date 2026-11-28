@@ -1,8 +1,7 @@
 import logging
-from pathlib import Path
 from datetime import date
 
-from fastapi import APIRouter, Depends, BackgroundTasks
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.models.database import get_db
@@ -26,9 +25,17 @@ logger = logging.getLogger(__name__)
 @router.post("/instruments/refresh")
 async def refresh_instruments(db: Session = Depends(get_db)):
     """Download latest instrument master from Dhan and refresh the database."""
+    from backend.services.index_constituents import refresh_constituents
+
     summary = await instrument_manager.refresh_instruments(db)
+    constituents = await refresh_constituents()  # keeps previous lists for any index that fails
     sectors_updated = update_instrument_sectors(db)
-    return {"message": "Instruments refreshed", "sectors_mapped": sectors_updated, **summary}
+    return {
+        "message": "Instruments refreshed",
+        "sectors_mapped": sectors_updated,
+        "constituents": constituents,
+        **summary,
+    }
 
 
 @router.get("/instruments/search")
@@ -136,139 +143,16 @@ async def run_scan(section: str = "swing", setup: str | None = None, db: Session
                 "summary": summary,
             }
 
-        # Swing: Enhanced VCP scanner with sector-first approach
-        analyzer = SectorAnalyzer(db)
-        sector_results = await analyzer.analyze_sectors()
+        # Swing: the swing engine (VCP / Flag / IPO setups) runs in the background.
+        from backend.api.swing import start_scan
 
-        if not sector_results:
-            return {"message": "Sector analysis returned no results. Check API connection.", "summary": {}}
-
-        from backend.config import PROJECT_ROOT, get_config
-        top_n = get_config()["sector"]["top_sectors"]
-        top_sectors = [s["sector_name"] for s in sector_results[:top_n]]
-
-        # Cash equities only (ES); other segment-E rows break /charts/historical NSE_EQ.
-        all_instruments = instrument_manager.get_nse_cash_equity_shares(db)
-        if not all_instruments:
-            return {
-                "message": "No instruments loaded. Run 'Refresh Instruments' first.",
-                "summary": {},
-            }
-
-        sucfg = get_config().get("swing_universe") or {}
-        rebuild_info: dict | None = None
-        if sucfg.get("auto_rebuild_before_scan", True):
-            from backend.services.swing_universe_builder import rebuild_swing_universe_csv
-
-            try:
-                rebuild_info = await rebuild_swing_universe_csv(db)
-                if not rebuild_info.get("ok"):
-                    logger.warning(
-                        "Swing universe auto-rebuild skipped or failed: %s",
-                        rebuild_info.get("error") or rebuild_info,
-                    )
-            except Exception as e:
-                logger.exception("Swing universe auto-rebuild error: %s", e)
-                rebuild_info = {"ok": False, "error": str(e)}
-
-        vcfg = get_config().get("vcp_scanner", {})
-        csv_rel = (vcfg.get("swing_universe_csv") or "").strip()
-        resolved_csv: str | None = None
-        universe_mode = "full"
-        if csv_rel:
-            from backend.services.swing_universe_loader import (
-                load_swing_universe_security_ids,
-            )
-
-            csv_path = Path(csv_rel)
-            if not csv_path.is_absolute():
-                csv_path = PROJECT_ROOT / csv_path
-            if not csv_path.is_file():
-                logger.warning(
-                    "swing_universe_csv=%s not found; scanning full ES universe with "
-                    "smart filter (enable swing_universe.auto_rebuild_before_scan or "
-                    "place swing_universe_latest.csv under data/).",
-                    csv_path,
-                )
-            else:
-                ordered_ids = load_swing_universe_security_ids(csv_path)
-                if not ordered_ids:
-                    logger.warning(
-                        "swing_universe_csv=%s has no ids; scanning full universe.",
-                        csv_path,
-                    )
-                else:
-                    want = set(ordered_ids)
-                    pos = {sid: i for i, sid in enumerate(ordered_ids)}
-                    matched = [
-                        i for i in all_instruments if str(i.security_id) in want
-                    ]
-                    matched.sort(
-                        key=lambda x: pos.get(str(x.security_id), 10**9)
-                    )
-                    if not matched:
-                        return {
-                            "message": (
-                                f"No DB instruments matched ids in {csv_path.name} "
-                                "(refresh instruments or check security_id column)."
-                            ),
-                            "summary": {},
-                        }
-                    all_instruments = matched
-                    resolved_csv = str(csv_path)
-                    universe_mode = "csv"
-                    logger.info(
-                        "Swing scan: restricted to %s instruments from %s",
-                        len(all_instruments),
-                        csv_path.name,
-                    )
-
-        # Use original VCP scanner (same as before)
-        from backend.services.vcp_scanner import VCPScanner
-        vcp_scanner = VCPScanner(db)
-        summary = await vcp_scanner.scan_vcp_patterns(
-            all_instruments, top_sectors, universe_mode=universe_mode
-        )
-        summary["top_sectors"] = top_sectors
-        summary["total_instruments"] = len(all_instruments)
-        if rebuild_info is not None:
-            summary["swing_universe_rebuild"] = rebuild_info
-        if resolved_csv:
-            summary["swing_universe_csv"] = resolved_csv
-            summary["universe_source"] = "swing_universe_csv"
-
-        prefix = ""
-        if resolved_csv:
-            prefix = f"CSV universe ({summary['total_instruments']} stocks): "
-        msg = (
-            f"{prefix}VCP scan complete: {summary['vcp_signals']} signals found from "
-            f"{summary['scanned']} stocks"
-        )
-        if summary.get("chartink_diagnostics"):
-            na = summary.get("chartink_stocks_analyzed", 0)
-            worst = sorted(
-                summary["chartink_diagnostics"].items(),
-                key=lambda x: x[1]["fail"] - x[1]["pass"],
-                reverse=True,
-            )[:5]
-            hint = ", ".join(
-                f"{k}={v['pass']}/{v['pass'] + v['fail']} pass" for k, v in worst
-            )
-            msg += f". ChartInk checks (top bottlenecks, n={na}): {hint}"
-
-        sd = summary.get("scan_debug") or {}
-        if sd.get("skip_reason_counts"):
-            msg += f". Debug skips: {sd['skip_reason_counts']}"
-        if sd.get("chartink_full_analysis_count") == 0 and "chartink" in str(
-            get_config().get("vcp_scanner", {}).get("swing_scan_mode", "")
-        ):
-            msg += " (see server log: no stock reached full ChartInk checks)"
-
+        res = await start_scan()
         return {
-            "message": msg,
-            "summary": summary,
+            "message": "Swing scan started (VCP / Flag / IPO). Progress is shown on the Swing Trades tab."
+            if res["started"] else "A swing scan is already running.",
+            "summary": res["status"],
         }
-    
+
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
@@ -435,9 +319,9 @@ async def get_sector_chart_data(sector_name: str, db: Session = Depends(get_db))
         if df is None or df.empty:
             # Auto-recover from expired token and retry once.
             try:
-                from backend.services.token_manager import _renew_and_save_token
-                await _renew_and_save_token()
-                df = await _fetch_chart_df()
+                from backend.services.token_manager import ensure_valid_token
+                if (await ensure_valid_token()).get("action") == "renewed":
+                    df = await _fetch_chart_df()
             except Exception:
                 pass
 
@@ -537,8 +421,9 @@ async def get_all_sectors(db: Session = Depends(get_db)):
     if _has_fresh_sector_cache():
         return _sector_analysis_cache
 
-    # Fallback to DB data if no cached results
+    # Fallback to DB data if no cached results (e.g. after a restart)
     from backend.models.tables import SectorScore
+    from backend.services.sector_analyzer import classify_trend
     latest_date = db.query(SectorScore.date).order_by(SectorScore.date.desc()).first()
     if not latest_date:
         return []
@@ -570,7 +455,14 @@ async def get_all_sectors(db: Session = Depends(get_db)):
             "is_making_higher_highs": s.is_making_higher_highs,
             "is_making_higher_lows": getattr(s, 'is_making_higher_lows', None),
             "is_ema_aligned": getattr(s, 'is_ema_aligned', None),
-            "trend": "—",
+            "trend": classify_trend(
+                s.daily_rs if s.daily_rs is not None else (s.relative_strength or 0),
+                s.weekly_rs if s.weekly_rs is not None else (s.relative_strength or 0),
+                s.monthly_rs if s.monthly_rs is not None else (s.relative_strength or 0),
+                {"above_20ema": s.is_above_20ema, "above_50ema": s.is_above_50ema,
+                 "ema_aligned": getattr(s, "is_ema_aligned", None),
+                 "higher_highs": s.is_making_higher_highs},
+            ),
             "date": str(s.date),
             "stock_count": len(stocks),
             "active_signals": active_signals,
@@ -578,49 +470,24 @@ async def get_all_sectors(db: Session = Depends(get_db)):
     return results
 
 
+@router.get("/sectors/rotation")
+def get_sector_rotation():
+    """Relative Rotation Graph data (daily + weekly), computed at the last sector refresh."""
+    from backend.services.sector_rotation import load_rotation
+
+    return load_rotation()
+
+
 @router.get("/sectors/{sector_name}/stocks")
 def get_sector_stocks(sector_name: str, db: Session = Depends(get_db)):
-    """Get all stocks in a sector with their signal status."""
-    symbols = get_stocks_in_sector(sector_name)
-    if not symbols:
-        return []
+    """
+    Every official constituent of a sector index, matched to Dhan instruments
+    (ISIN first, then NSE symbol), with F&O status, lot size and signal status.
+    Constituents not found on Dhan are kept and flagged instead of dropped.
+    """
+    from backend.services.sector_mapping import sector_stocks
 
-    # Search in both trading_symbol and symbol fields to handle different symbol formats
-    from sqlalchemy import or_
-    instruments = db.query(Instrument).filter(
-        or_(
-            Instrument.trading_symbol.in_(symbols),
-            Instrument.symbol.in_(symbols)
-        ),
-        Instrument.exchange == "NSE",
-    ).all()
-
-    trading_syms = [inst.trading_symbol for inst in instruments if inst.trading_symbol]
-    active_signals = db.query(Signal).filter(
-        Signal.symbol.in_(trading_syms),
-        Signal.status.in_(["active", "exploded"]),
-    ).all() if trading_syms else []
-    signal_map = {s.symbol: s for s in active_signals}
-
-    results = []
-    for inst in instruments:
-        tsym = inst.trading_symbol or inst.symbol
-        sig = signal_map.get(tsym)
-        results.append({
-            "symbol": tsym,
-            "display_name": inst.display_name,
-            "security_id": inst.security_id,
-            "is_fno": inst.is_fno,
-            "lot_size": inst.lot_size,
-            "has_signal": sig is not None,
-            "signal_status": sig.status if sig else None,
-            "signal_score": sig.current_score if sig else None,
-            "signal_type": sig.signal_type if sig else None,
-            "occurrence_number": sig.occurrence_number if sig else None,
-        })
-
-    results.sort(key=lambda x: (not x["has_signal"], -(x["signal_score"] or 0)))
-    return results
+    return sector_stocks(db, sector_name)
 
 
 @router.post("/reset/signals")
@@ -798,58 +665,44 @@ async def disable_pnl_exit():
         await client.close()
 
 
+@router.get("/token/status")
+async def dhan_token_status():
+    """Whether a token is loaded, whether Dhan accepts it, and how the last renewal went (never the token)."""
+    from backend.services.token_manager import current_token, last_result, token_health
+
+    last = last_result()
+    health = await token_health()
+    return {
+        "has_token": bool(current_token()),
+        "valid": health.get("valid"),
+        "reason": health.get("reason"),
+        "hours_left": health.get("hours_left"),
+        # Never the free-text message; per-method reasons are redacted (no token, PIN or TOTP) by dhan_client.
+        "last": {**{k: last.get(k) for k in ("success", "action", "method", "at")},
+                 **({"reasons": last.get("reasons") or []} if last.get("action") == "failed" else {})},
+    }
+
+
 @router.post("/token/refresh")
 async def refresh_dhan_token():
-    """Manually refresh/generate the Dhan access token."""
-    try:
-        from backend.services.dhan_client import DhanClient
-        import os
-        
-        client = DhanClient()
-        old_token_preview = "None"
-        
-        # Try to renew existing token first (if available)
-        if client.access_token:
-            old_token_preview = client.access_token[:20] + "..."
-            result = await client.renew_token()
-            
-            if result.get("success") and result.get("new_token"):
-                # Update environment variable for this session
-                os.environ["DHAN_ACCESS_TOKEN"] = result["new_token"]
-                new_token_preview = result["new_token"][:20] + "..."
-                await client.close()
-                return {
-                    "success": True,
-                    "message": "Token renewed successfully",
-                    "old_token": old_token_preview,
-                    "new_token": new_token_preview,
-                    "expires_in": "24 hours",
-                }
-        
-        # OAuth flow requires browser interaction
-        return {
-            "success": False,
-            "message": "Token renewal failed. OAuth flow requires manual token generation.",
-            "instructions": [
-                "1. Go to https://web.dhan.co/",
-                "2. My Profile → Access DhanHQ APIs → Generate Access Token",
-                "3. Set as DHAN_ACCESS_TOKEN environment variable",
-                "4. Restart the application"
-            ]
-        }
-            
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"Token generation error: {str(e)}",
-        }
+    """Manually renew the Dhan access token (RenewToken, then TOTP fallback)."""
+    from backend.services.token_manager import renew_token
+
+    result = await renew_token(force=True)
+    return {
+        **result,
+        "message": "Token renewed successfully" if result.get("success")
+        else (result.get("message") or "Token renewal failed"),
+    }
 
 
 @router.post("/backup/now", response_model=BackupInfo)
-def create_backup_now(custom_path: str = None):
-    """Create an immediate backup of the database."""
-    result = backup_manager.create_backup(custom_path)
-    return result
+def create_backup_now():
+    """Create an immediate backup of the database in the configured backup folder."""
+    try:
+        return backup_manager.create_backup()
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.get("/backup/list", response_model=list[BackupInfo])
@@ -861,8 +714,12 @@ def list_backups():
 @router.post("/backup/restore")
 def restore_from_backup(filename: str):
     """Restore the database from a backup file."""
-    result = backup_manager.restore_backup(filename)
-    return result
+    try:
+        return backup_manager.restore_backup(filename)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/backup/export-csv")
@@ -929,7 +786,6 @@ async def save_credentials(credentials: dict):
             return {
                 "success": True,
                 "message": "Credentials saved and validated successfully",
-                "totp_test": test_result["totp_code"]
             }
         else:
             return {
@@ -948,7 +804,8 @@ async def save_credentials(credentials: dict):
 async def test_credentials(credentials: dict):
     """Test credentials without saving."""
     try:
-        result = settings_manager.test_credentials(credentials)
+        result = dict(settings_manager.test_credentials(credentials))
+        result.pop("totp_code", None)
         return result
         
     except Exception as e:
@@ -1005,81 +862,13 @@ def export_credentials():
 
 @router.post("/credentials/generate-token")
 async def generate_token_now():
-    """Manually trigger token generation using UI credentials."""
-    try:
-        from backend.services.token_manager import _renew_and_save_token
-        
-        # Trigger token generation
-        await _renew_and_save_token()
-        
-        # Check if token was generated
-        import os
-        access_token = os.environ.get("DHAN_ACCESS_TOKEN")
-        
-        if access_token:
-            return {
-                "success": True,
-                "message": "Token generated successfully",
-                "token_preview": access_token[:20] + "..."
-            }
-        else:
-            return {
-                "success": False,
-                "message": "Token generation failed - check logs"
-            }
-            
-    except Exception as e:
-            return {
-                "success": False,
-                "message": f"Error generating token: {str(e)}"
-            }
+    """Manually generate a token using saved credentials."""
+    from backend.services.token_manager import renew_token
 
+    result = await renew_token(force=True)
+    return {
+        **result,
+        "message": "Token generated successfully" if result.get("success")
+        else (result.get("message") or "Token generation failed - check logs"),
+    }
 
-@router.get("/debug/credentials")
-async def debug_credentials():
-    """Debug endpoint to check credential loading."""
-    try:
-        from backend.config import get_dhan_credentials
-        from backend.services.settings_manager import settings_manager
-        import os
-        
-        # Check UI credentials
-        ui_creds = settings_manager.load_credentials()
-        
-        # Check environment variables
-        env_creds = {
-            "DHAN_CLIENT_ID": os.environ.get("DHAN_CLIENT_ID"),
-            "DHAN_API_KEY": os.environ.get("DHAN_API_KEY"),
-            "DHAN_PIN": os.environ.get("DHAN_PIN"),
-            "DHAN_TOTP_SECRET": os.environ.get("DHAN_TOTP_SECRET", "")[:10] + "..." if os.environ.get("DHAN_TOTP_SECRET") else None,
-            "DHAN_ACCESS_TOKEN": os.environ.get("DHAN_ACCESS_TOKEN", "")[:20] + "..." if os.environ.get("DHAN_ACCESS_TOKEN") else None,
-        }
-        
-        # Check what get_dhan_credentials returns
-        try:
-            final_creds = get_dhan_credentials()
-            final_creds_safe = {
-                "client_id": final_creds.get("client_id"),
-                "api_key": final_creds.get("api_key", "")[:10] + "..." if final_creds.get("api_key") else None,
-                "has_api_secret": bool(final_creds.get("api_secret")),
-                "has_access_token": bool(final_creds.get("access_token"))
-            }
-        except Exception as e:
-            final_creds_safe = {"error": str(e)}
-        
-        return {
-            "ui_credentials_exist": bool(ui_creds),
-            "ui_credentials": {
-                "client_id": ui_creds.get("client_id") if ui_creds else None,
-                "has_pin": bool(ui_creds.get("pin")) if ui_creds else False,
-                "has_totp_secret": bool(ui_creds.get("totp_secret")) if ui_creds else False,
-            } if ui_creds else None,
-            "environment_variables": env_creds,
-            "final_credentials": final_creds_safe
-        }
-        
-    except Exception as e:
-        return {
-            "error": str(e),
-            "traceback": __import__('traceback').format_exc()
-        }

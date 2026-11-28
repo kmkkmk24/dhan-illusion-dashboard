@@ -6,112 +6,50 @@ Schedule:
   - Once at 4:00 PM post-market
   - Daily sector analysis report at 4:10 PM
   - Weekdays only (Mon-Fri)
-  - Skips NSE holidays
+  - Skips NSE holidays (market.holidays in config.yaml; see market_calendar.py)
 """
 
 import asyncio
 import logging
-from datetime import datetime, date
+from datetime import date, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 logger = logging.getLogger(__name__)
 
-NSE_HOLIDAYS_2026 = {
-    date(2026, 1, 26),   # Republic Day
-    date(2026, 2, 17),   # Maha Shivaratri (tentative)
-    date(2026, 3, 10),   # Ramadan / Eid (tentative)
-    date(2026, 3, 30),   # Holi
-    date(2026, 3, 31),   # Holi
-    date(2026, 4, 2),    # Ram Navami
-    date(2026, 4, 3),    # Good Friday
-    date(2026, 4, 14),   # Ambedkar Jayanti
-    date(2026, 5, 1),    # May Day
-    date(2026, 5, 25),   # Buddha Purnima
-    date(2026, 6, 29),   # Eid ul-Adha (tentative)
-    date(2026, 7, 29),   # Muharram (tentative)
-    date(2026, 8, 15),   # Independence Day
-    date(2026, 8, 16),   # Janmashtami (tentative)
-    date(2026, 9, 28),   # Milad-un-Nabi (tentative)
-    date(2026, 10, 2),   # Mahatma Gandhi Jayanti
-    date(2026, 10, 20),  # Dussehra
-    date(2026, 10, 21),  # Dussehra
-    date(2026, 11, 9),   # Diwali (Laxmi Puja)
-    date(2026, 11, 10),  # Diwali (Balipratipada)
-    date(2026, 11, 30),  # Guru Nanak Jayanti
-    date(2026, 12, 25),  # Christmas
-}
 
 _scheduler: AsyncIOScheduler | None = None
 _last_scan_result: dict = {}
 _last_scan_time: datetime | None = None
 _last_sector_report_time: datetime | None = None
 _last_sector_report_result: dict = {}
-_last_market_direction_notify_time: datetime | None = None
-_last_market_direction_notify_result: dict = {}
 
 
 def is_market_day() -> bool:
-    today = date.today()
-    if today.weekday() >= 5:
-        return False
-    if today in NSE_HOLIDAYS_2026:
-        return False
-    return True
+    """Trading day in IST (weekends + market.holidays from config)."""
+    from backend.services.market_calendar import is_trading_day
+
+    return is_trading_day()
 
 
 async def _refresh_dhan_token():
-    """Generate fresh Dhan access token using API key and update environment."""
-    logger.info("=== Token generation starting ===")
-    
+    """Validate the Dhan token and renew it only if needed (single service)."""
+    from backend.services.token_manager import ensure_valid_token
+
+    result = await ensure_valid_token()
+    logger.info("Token check: %s", {k: v for k, v in result.items() if k != "message"})
+
+
+async def _verify_market_calendar():
+    """Startup self-check: holidays vs the sessions NIFTY actually traded (logs an error on mismatch).
+    A wrong holiday makes order flows send AMOs on live days and skips protection jobs."""
+    from backend.services.market_calendar import verify_with_dhan
+
     try:
-        from backend.services.dhan_client import DhanClient
-        import os
-        
-        client = DhanClient()
-        
-        # Try to renew existing token first (if available)
-        if client.access_token:
-            logger.info("Attempting to renew existing token...")
-            result = await client.renew_token()
-            
-            if result.get("success") and result.get("new_token"):
-                # Update environment variable for this session
-                os.environ["DHAN_ACCESS_TOKEN"] = result["new_token"]
-                logger.info("✅ Token renewed successfully")
-                await client.close()
-                return
-            else:
-                logger.warning("Token renewal failed, generating fresh token...")
-        
-        # Try TOTP-based token generation if credentials are available
-        dhan_pin = os.environ.get("DHAN_PIN")
-        totp_secret = os.environ.get("DHAN_TOTP_SECRET")
-        
-        if dhan_pin and totp_secret:
-            logger.info("Attempting TOTP-based token generation...")
-            result = await client.generate_access_token_with_totp(dhan_pin, totp_secret)
-            
-            if result.get("success") and result.get("new_token"):
-                os.environ["DHAN_ACCESS_TOKEN"] = result["new_token"]
-                logger.info("✅ Fresh token generated using TOTP")
-                await client.close()
-                return
-        
-        # Fallback: manual token generation required
-        logger.warning("❌ Token renewal failed and no TOTP credentials available")
-        logger.info("Please manually generate a new token from Dhan web interface:")
-        logger.info("1. Go to https://web.dhan.co/")
-        logger.info("2. My Profile → Access DhanHQ APIs → Generate Access Token")
-        logger.info("3. Set the token as DHAN_ACCESS_TOKEN environment variable")
-        logger.info("")
-        logger.info("OR enable TOTP for fully automatic token generation:")
-        logger.info("1. Setup TOTP in Dhan web interface")
-        logger.info("2. Set DHAN_PIN and DHAN_TOTP_SECRET environment variables")
-            
+        await verify_with_dhan()
     except Exception as e:
-        logger.error(f"Token generation error: {e}", exc_info=True)
+        logger.warning("Market calendar self-check skipped: %s", e)
 
 
 async def _run_scheduled_fno_scan():
@@ -258,31 +196,104 @@ async def _poll_telegram_callbacks():
         logger.info("Processed %s Telegram drill-down callbacks", result.get("handled"))
 
 
-async def _run_daily_market_direction_notify():
-    """Send daily AI market direction prediction to Telegram at 6 PM IST."""
-    global _last_market_direction_notify_time, _last_market_direction_notify_result
+async def _run_order_safety_jobs():
+    """
+    Every 15s on market days: protect newly-filled entries (OCO / SL GTT) and
+    run manual index T1/T2 exits. Runs server-side so exits don't depend on a
+    browser tab being open.
+    """
     if not is_market_day():
-        logger.info("Skipping market direction notify — not a market day")
         return
-
     from backend.models.database import get_session_factory
-    from backend.services.market_direction import MarketDirectionPredictor
+    from backend.services.dhan_client import DhanClient
+    from backend.services.order_safety import ensure_protection_all
+    from backend.api.index_trading import run_manual_monitor
+
+    db = get_session_factory()()
+    client = None
+    try:
+        client = DhanClient()
+        for row in await ensure_protection_all(db, client):
+            if row.get("state") not in {"awaiting_fill", "protected"}:
+                logger.warning("Order protection: %s", row)
+        result = await run_manual_monitor(db, index="all")
+        if result.get("events"):
+            logger.info("Manual monitor events: %s", result["events"])
+    except Exception as e:
+        logger.error("Order safety job failed: %s", e, exc_info=True)
+    finally:
+        if client:
+            await client.close()
+        db.close()
+
+
+async def _run_swing_eod():
+    """After the NSE bhavcopy is published: swing scan, accuracy update, trade advice, Telegram digest."""
+    if not is_market_day():
+        return
+    from backend.models.database import get_session_factory
+    from backend.services.dhan_client import DhanClient
+    from backend.services.swing import engine, trades
+    from backend.services.swing.notify import send_swing_digest
+
+    last = engine.load_last_run()
+    from backend.services.market_calendar import today_ist
+
+    if last.get("as_of") == today_ist().isoformat() and last.get("ok"):
+        return                      # today's bhavcopy already processed (retry slot)
+    db = get_session_factory()()
+    client = DhanClient()
+    try:
+        summary = await engine.SwingEngine(db, dhan=client).run()
+        advice = await trades.manage_eod(db, client, engine.CandleStore())
+        if summary.get("ok") and summary.get("as_of") == today_ist().isoformat():
+            await send_swing_digest(db, summary, advice)
+        logger.info("Swing EOD: %s", {k: summary.get(k) for k in ("ok", "as_of", "setups", "top_picks", "seconds")})
+    except Exception as e:
+        logger.error("Swing EOD failed: %s", e, exc_info=True)
+    finally:
+        await client.close()
+        db.close()
+
+
+async def _run_swing_intraday():
+    """Market hours: swing fills / protection / exits, and breakout alerts for top picks."""
+    from backend.services.market_calendar import is_market_open
+
+    if not is_market_open():
+        return
+    from backend.models.database import get_session_factory
+    from backend.services.dhan_client import DhanClient
+    from backend.services.swing import trades
+    from backend.services.swing.notify import watch_triggers
+
+    db = get_session_factory()()
+    client = DhanClient()
+    try:
+        events = await trades.monitor(db, client)
+        if events:
+            logger.info("Swing monitor: %s", events)
+        await watch_triggers(db, client)
+    except Exception as e:
+        logger.error("Swing intraday job failed: %s", e, exc_info=True)
+    finally:
+        await client.close()
+        db.close()
+
+
+async def _run_daily_ipo_refresh():
+    """Roll IPO all-time highs forward after the close (incremental, one candle call per stock)."""
+    if not is_market_day():
+        return
+    from backend.models.database import get_session_factory
+    from backend.services import ipo_tracker
 
     db = get_session_factory()()
     try:
-        predictor = MarketDirectionPredictor(db)
-        result = await predictor.notify_latest_prediction_to_telegram(horizon="tomorrow")
-        _last_market_direction_notify_result = result
-        _last_market_direction_notify_time = datetime.now()
-        logger.info(
-            "Daily market direction notify complete: ok=%s msg=%s",
-            bool(result.get("ok")),
-            result.get("message"),
-        )
+        result = await ipo_tracker.refresh(db)
+        logger.info("Daily IPO tracker refresh: %s", result)
     except Exception as e:
-        logger.error("Daily market direction notify failed: %s", e, exc_info=True)
-        _last_market_direction_notify_time = datetime.now()
-        _last_market_direction_notify_result = {"ok": False, "error": str(e)}
+        logger.error("Daily IPO tracker refresh failed: %s", e, exc_info=True)
     finally:
         db.close()
 
@@ -366,6 +377,24 @@ def start_scheduler():
         replace_existing=True,
     )
 
+    # Validate (and renew if needed) once at startup.
+    _scheduler.add_job(
+        _refresh_dhan_token,
+        "date",
+        run_date=datetime.now(),
+        id="token_startup_check",
+        name="Dhan token startup check",
+        replace_existing=True,
+    )
+    _scheduler.add_job(
+        _verify_market_calendar,
+        "date",
+        run_date=datetime.now() + timedelta(seconds=60),  # after the token check
+        id="calendar_startup_check",
+        name="NSE calendar self-check",
+        replace_existing=True,
+    )
+
     # Telegram callback poller for inline button drill-downs.
     _scheduler.add_job(
         _poll_telegram_callbacks,
@@ -376,18 +405,51 @@ def start_scheduler():
         replace_existing=True,
     )
 
-    # Daily AI prediction push to Telegram (weekdays, 6:00 PM IST).
+    # Protection placement + manual target exits (market hours, every 15s).
     _scheduler.add_job(
-        _run_daily_market_direction_notify,
+        _run_order_safety_jobs,
         CronTrigger(
             day_of_week="mon-fri",
-            hour=18,
-            minute=0,
+            hour="9-15",
+            second="*/15",
             timezone="Asia/Kolkata",
         ),
-        id="market_direction_daily_6pm",
-        name="Market Direction Telegram (6 PM)",
+        id="order_safety",
+        name="Order protection + manual target monitor",
         replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+    # IPO tracker: roll ATHs forward after the close (weekdays, 4:30 PM IST).
+    _scheduler.add_job(
+        _run_daily_ipo_refresh,
+        CronTrigger(
+            day_of_week="mon-fri",
+            hour=16,
+            minute=30,
+            timezone="Asia/Kolkata",
+        ),
+        id="ipo_tracker_daily",
+        name="IPO tracker refresh (4:30 PM)",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+    # Swing: EOD scan once NSE publishes the bhavcopy (~6 PM); 8:30 PM retries if it was late.
+    for job_id, hh, mm in (("swing_eod", 18, 45), ("swing_eod_retry", 20, 30)):
+        _scheduler.add_job(
+            _run_swing_eod,
+            CronTrigger(day_of_week="mon-fri", hour=hh, minute=mm, timezone="Asia/Kolkata"),
+            id=job_id, name=f"Swing EOD scan ({hh}:{mm:02d})",
+            replace_existing=True, max_instances=1, coalesce=True,
+        )
+    _scheduler.add_job(
+        _run_swing_intraday,
+        CronTrigger(day_of_week="mon-fri", hour="9-15", minute="*/2", timezone="Asia/Kolkata"),
+        id="swing_intraday", name="Swing trades monitor (2 min)",
+        replace_existing=True, max_instances=1, coalesce=True,
     )
 
     _scheduler.start()
@@ -425,7 +487,5 @@ def get_scheduler_status() -> dict:
         "last_scan_result": _last_scan_result,
         "last_sector_report_time": str(_last_sector_report_time) if _last_sector_report_time else None,
         "last_sector_report_result": _last_sector_report_result,
-        "last_market_direction_notify_time": str(_last_market_direction_notify_time) if _last_market_direction_notify_time else None,
-        "last_market_direction_notify_result": _last_market_direction_notify_result,
         "is_market_day": is_market_day(),
     }

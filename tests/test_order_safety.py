@@ -1,12 +1,13 @@
-"""Live-order safety: OCO protection, fill gating, checked cancels, idempotency, target monitor."""
+"""Live-order safety: OCO protection, fill gating, checked cancels, idempotency."""
 
 import asyncio
+import json
 from datetime import date, timedelta
 
 import pytest
 
 import backend.models.tables as T
-from backend.api import index_trading, scanner
+from backend.api import scanner
 from backend.services import order_safety as osf
 from conftest import make_app
 
@@ -14,9 +15,8 @@ from conftest import make_app
 @pytest.fixture
 def http(SessionLocal, fake_dhan, monkeypatch):
     monkeypatch.setattr(scanner, "DhanClient", fake_dhan)
-    monkeypatch.setattr(index_trading, "DhanClient", fake_dhan)
     monkeypatch.setattr(osf, "wait_for_fill", lambda *a, **k: asyncio.sleep(0))
-    return make_app(SessionLocal, scanner.router, index_trading.router)
+    return make_app(SessionLocal, scanner.router)
 
 
 @pytest.fixture
@@ -134,70 +134,12 @@ def test_exit_now_refused_when_market_closed(http, body, monkeypatch):
     assert http.post(f"/api/signals/trades/{tid}/exit-now").status_code == 400
 
 
-# ── manual index trades ──
-
-def test_plan_parse_survives_trailing_text():
-    plan = index_trading._parse_manual_plan(
-        'manual-index:{"executed_qty":50,"t1_done":true,"t1_qty":50,"t2_qty":50,"t1_price":12,"t2_price":14}'
-        " | sl-updated",
-        quantity=100, lot_size=50)
-    assert plan["executed_qty"] == 50 and plan["t1_done"] is True
-
-
-@pytest.fixture
-def manual_trade(db):
-    t = T.Trade(security_id="OPT1", symbol="NIFTY 50", trade_type="option", option_type="CE", strike_price=24000,
-                expiry_date=date.today() + timedelta(days=3), entry_price=100, sl_price=80, quantity=100,
-                lot_size=50, status="open", buy_order_id="B1", sl_order_id="G0", entry_date=date.today(),
-                notes=index_trading._manual_plan_to_notes({
-                    "strategy": "manual-index", "executed_qty": 0, "t1_price": 105, "t1_qty": 50,
-                    "t1_done": False, "t2_price": 200, "t2_qty": 50, "t2_done": False}))
-    db.add(t)
-    db.commit()
-    return t
-
-
-@pytest.fixture
-def monitor_env(monkeypatch, fake_dhan):
-    async def ltps(rows):
-        for r in rows:
-            r["live_option_ltp"] = 110.0
-
-    monkeypatch.setattr(index_trading, "DhanClient", fake_dhan)
-    monkeypatch.setattr(index_trading, "_market_open_now", lambda: True)
-    monkeypatch.setattr(index_trading, "_attach_live_option_ltps", ltps)
-
-
-def test_concurrent_monitor_sells_t1_once_and_reprotects(manual_trade, monitor_env, fake_dhan, SessionLocal):
-    async def two():
-        return await asyncio.gather(index_trading.run_manual_monitor(SessionLocal()),
-                                    index_trading.run_manual_monitor(SessionLocal()))
-
-    asyncio.run(two())
-    sells = [c[1] for c in fake_dhan.calls if c[0] == "place_order"]
-    assert len(sells) == 1 and sells[0]["quantity"] == 50
-    k = fake_dhan.kinds()
-    assert k.index("cancel_forever") < k.index("place_order")
-    new_sl = [c[1] for c in fake_dhan.calls if c[0] == "forever"]
-    assert len(new_sl) == 1 and new_sl[0]["quantity"] == 50
-
-    t = SessionLocal().get(T.Trade, manual_trade.id)
-    plan = index_trading._parse_manual_plan(t.notes, quantity=100, lot_size=50)
-    assert plan["executed_qty"] == 50 and plan["t1_done"]
-
-
-def test_monitor_skips_sell_when_sl_cancel_fails(manual_trade, monitor_env, fake_dhan, SessionLocal):
-    fake_dhan.fail_cancel = True
-    fake_dhan.forever_book = [{"orderId": "G0", "orderStatus": "PENDING"}]
-    result = asyncio.run(index_trading.run_manual_monitor(SessionLocal()))
-    assert "place_order" not in fake_dhan.kinds()
-    assert any(e["event"] == "exit_skipped" for e in result["events"])
-
+# ── manual index trades (legacy rows still protected by order_safety) ──
 
 def test_ensure_protection_uses_remaining_qty_for_manual_trades(db, fake_dhan):
     t = T.Trade(security_id="OPT2", symbol="NIFTY 50", trade_type="option", option_type="CE", quantity=100,
                 lot_size=50, sl_price=80, status="open", buy_order_id="B2", sl_order_id="",
-                notes=index_trading._manual_plan_to_notes({"strategy": "manual-index", "executed_qty": 50}))
+                notes=osf.MANUAL_INDEX_PREFIX + json.dumps({"strategy": "manual-index", "executed_qty": 50}))
     db.add(t)
     db.commit()
     r = asyncio.run(osf.ensure_protection(db, fake_dhan(), t))

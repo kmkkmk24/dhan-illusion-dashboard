@@ -12,14 +12,14 @@ from backend.api import (
     watchlist,
     journal,
     settings,
-    index_trading,
+    index_options,
     value_investing,
     auth,
     ipos,
     techno_funda,
     swing,
 )
-from backend.services.auth_service import ensure_seed_users, get_user_by_session
+from backend.services.auth_service import ensure_seed_users, extend_session, get_user_by_session, session_ttl_hours
 
 logging.basicConfig(
     level=logging.INFO,
@@ -78,6 +78,7 @@ async def auth_middleware(request, call_next):
 
     token = request.cookies.get("illusion_session")
     db = get_session_factory()()
+    extended = None
     try:
         user = get_user_by_session(db, token)
         if not user:
@@ -87,9 +88,14 @@ async def auth_middleware(request, call_next):
             return JSONResponse(status_code=403, content={"detail": "Admin access required"})
         if method not in {"GET", "HEAD", "OPTIONS"} and user.role != "admin":
             return JSONResponse(status_code=403, content={"detail": "Admin access required"})
+        extended = extend_session(db, token)          # sliding session: active use never logs you out
     finally:
         db.close()
-    return await call_next(request)
+    response = await call_next(request)
+    if extended is not None:
+        response.set_cookie(key="illusion_session", value=token, httponly=True, samesite="lax", secure=False,
+                            max_age=session_ttl_hours() * 3600)
+    return response
 
 
 # API routes
@@ -98,7 +104,7 @@ app.include_router(scanner.router)
 app.include_router(watchlist.router)
 app.include_router(journal.router)
 app.include_router(settings.router)
-app.include_router(index_trading.router)
+app.include_router(index_options.router)
 app.include_router(value_investing.router)
 app.include_router(techno_funda.router)
 app.include_router(ipos.router)

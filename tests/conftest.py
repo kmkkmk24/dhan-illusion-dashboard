@@ -48,13 +48,14 @@ def isolated_env(tmp_path, monkeypatch):
 
     # Module-level asyncio locks must not leak across event loops between tests.
     from backend.services import order_safety, token_manager
-    from backend.api import index_trading
 
     monkeypatch.setattr(order_safety, "_in_flight_lock", asyncio.Lock())
     order_safety._in_flight.clear()
     monkeypatch.setattr(token_manager, "_lock", asyncio.Lock())
     monkeypatch.setattr(token_manager, "_last_attempt_monotonic", 0.0)
-    monkeypatch.setattr(index_trading, "_manual_monitor_lock", asyncio.Lock())
+    from backend.services import dhan_client as _dc
+
+    monkeypatch.setattr(_dc, "_auth_state", {"last": 0.0, "task": None, "triggers": 0})
     yield
     real_get_config.cache_clear()
 

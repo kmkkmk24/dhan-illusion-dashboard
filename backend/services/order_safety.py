@@ -271,6 +271,7 @@ async def ensure_protection_all(db: Session, client) -> list[dict]:
     rows = (
         db.query(Trade)
         .filter(Trade.status == "open", Trade.trade_type == "option")
+        .filter(Trade.horizon.is_(None))  # index options engine trades manage their own stop
         .filter((Trade.sl_order_id.is_(None)) | (Trade.sl_order_id == ""))
         .all()
     )

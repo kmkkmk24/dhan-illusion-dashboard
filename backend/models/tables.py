@@ -242,6 +242,18 @@ class Trade(Base):
     advice = Column(Text)                    # JSON: latest management advice
     protection_note = Column(String(200))
 
+    # Index options engine trades (horizon is set only for these)
+    horizon = Column(String(12))             # intraday / positional
+    stage = Column(String(16))               # pending_fill / active / runner / closed
+    t2_price = Column(Float)
+    t1_qty = Column(Integer)
+    open_qty = Column(Integer)
+    spot_entry = Column(Float)
+    spot_sl = Column(Float)
+    entry_at = Column(DateTime)
+    exit_at = Column(DateTime)
+    index_setup_id = Column(Integer, ForeignKey("index_setups.id"), nullable=True, index=True)
+
     signal = relationship("Signal", back_populates="trades")
 
 
@@ -305,6 +317,57 @@ class SwingSetup(Base):
     __table_args__ = (
         Index("idx_swing_active", "active", "setup_type"),
         Index("idx_swing_sec_type", "security_id", "setup_type", "active"),
+    )
+
+
+class IndexSetup(Base):
+    """One index option setup (Nifty first): plan at detection, alert state, forward-tested outcome."""
+
+    __tablename__ = "index_setups"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    underlying = Column(String(10), nullable=False)              # nifty / sensex
+    horizon = Column(String(12), nullable=False)                 # intraday / positional
+    session = Column(Date, nullable=False, index=True)
+    setup_type = Column(String(10), nullable=False)              # ORB / VWAP_PB / BRK_RT / TRAP / D_PB / D_BRK
+    direction = Column(String(2), nullable=False)                # CE / PE
+    status = Column(String(12), nullable=False)                  # forming / trigger / taken / expired / invalidated
+    active = Column(Boolean, default=True, nullable=False)
+    dedupe_key = Column(String(80), nullable=False, unique=True, index=True)
+    bar_time = Column(String(20))
+    detected_at = Column(DateTime)
+    triggered_at = Column(DateTime)
+    trigger = Column(Float)
+    level = Column(Float)
+    spot_sl = Column(Float)
+    spot_t1 = Column(Float)
+    spot_t2 = Column(Float)
+    score = Column(Float)
+    day_type = Column(String(12))
+    expiry_day = Column(Boolean)
+    expiry = Column(Date)
+    strike = Column(Float)
+    option_security_id = Column(String(20))
+    entry_premium = Column(Float)
+    premium_sl = Column(Float)
+    premium_t1 = Column(Float)
+    premium_t2 = Column(Float)
+    lot_size = Column(Integer)
+    suggested_lots = Column(Integer)
+    detail = Column(Text)                                        # JSON: reasons, strikes, plan, day, oi
+    alerted = Column(String(12))                                 # "" / forming / trigger
+    trade_id = Column(Integer)
+    eval_status = Column(String(12), index=True)                 # pending / win / loss / breakeven / timeout / no_data
+    result_r = Column(Float)
+    mfe_r = Column(Float)
+    mae_r = Column(Float)
+    t1_hit = Column(Boolean)
+    exit_at = Column(DateTime)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        Index("idx_index_setups_active", "active", "horizon"),
     )
 
 

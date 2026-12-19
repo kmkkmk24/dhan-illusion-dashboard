@@ -21,6 +21,9 @@ DEFAULTS: dict[str, Any] = {
     "max_open_trades": 6,
     "max_per_sector": 2,
     "auto_trail": False,            # True = move the broker SL GTT automatically when advice says so
+    # Telegram: weekly = full digest on Saturday 09:00, weekday evenings only things that need action;
+    #           daily  = full digest every evening after the scan
+    "digest_mode": "weekly",
     # universe
     "min_price": 50.0,
     "max_price": 0.0,               # 0 = no cap
@@ -69,6 +72,9 @@ _LIMITS = {
 }
 
 
+_CHOICES = {"digest_mode": ("weekly", "daily")}
+
+
 def save_settings(changes: dict) -> dict:
     """Validate and persist user overrides; returns the merged settings."""
     user = _user()
@@ -77,6 +83,12 @@ def save_settings(changes: dict) -> dict:
             continue
         if isinstance(DEFAULTS[k], bool):
             user[k] = bool(v)
+            continue
+        if isinstance(DEFAULTS[k], str):
+            v = str(v).strip().lower()
+            if v not in _CHOICES.get(k, (v,)):
+                raise ValueError(f"{k} must be one of {', '.join(_CHOICES[k])}")
+            user[k] = v
             continue
         try:
             x = float(v)

@@ -610,133 +610,117 @@
             </div>
         </section>
 
-        <!-- Index Trading Tab -->
-        <section id="content-index" class="tab-content hidden flex flex-col flex-1 overflow-auto min-h-0">
-            <div class="flex items-center justify-between mb-2 flex-shrink-0">
+        <!-- Index Trading Tab (index options engine: NIFTY options buying) -->
+        <section id="content-index" class="tab-content hidden flex flex-col flex-1 overflow-hidden min-h-0">
+            <div class="flex items-center justify-between mb-2 flex-shrink-0 gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
                     <h2 class="text-xs font-bold" style="color:var(--text-heading)">Index Trading</h2>
-                    <span class="text-2xs" style="color:var(--text-muted)">Intraday 15m hybrid + Positional (next week)</span>
+                    <span class="text-2xs" style="color:var(--text-muted)">Trade desk · take, manage and exit Nifty and Sensex options</span>
+                    <span id="io-ctl-chip" class="io-badge" style="color:var(--text-muted)">…</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="runIndexScan('intraday')" id="btn-index-scan" class="btn-secondary px-3 py-1 rounded-lg text-2xs">Scan Intraday</button>
-                    <button onclick="runIndexScan('positional')" id="btn-index-scan-positional" class="btn-primary px-3 py-1 rounded-lg text-2xs">Scan Positional</button>
+                    <span id="io-streams" class="text-2xs" style="color:var(--text-muted)"></span>
+                    <button onclick="ioToggleSound()" id="io-sound-btn" class="btn-secondary px-2 py-1 rounded-lg text-2xs" title="Alert sound">🔔 On</button>
+                    <button onclick="ioExitAll()" id="btn-io-exit-all" class="io-btn-danger px-3 py-1 rounded-lg text-2xs">Exit all</button>
                 </div>
             </div>
-            <div class="flex items-center justify-between mb-1 flex-shrink-0">
-                <p id="index-scan-status" class="text-2xs" style="color:var(--text-muted)"></p>
+
+            <!-- status bar -->
+            <div id="io-bar" class="io-bar mb-2 flex-shrink-0"></div>
+            <div id="io-off" class="hidden glass-card-sm px-3 py-2 mb-2 flex-shrink-0 text-2xs io-off"></div>
+
+            <div class="filter-pills mb-2 flex-shrink-0" id="io-tabs">
+                <button class="filter-pill active" data-value="desk" onclick="ioShow('desk', this)">Desk <span id="io-open-count" class="io-count"></span></button>
+                <button class="filter-pill" data-value="journal" onclick="ioShow('journal', this)">Journal</button>
+                <button class="filter-pill" data-value="settings" onclick="ioShow('settings', this)">Settings</button>
             </div>
-            <div class="filter-pills mb-2 flex-shrink-0" id="index-subtab">
-                <button class="filter-pill active" data-value="nifty" onclick="switchIndexSubTab('nifty', this)">NIFTY</button>
-                <button class="filter-pill" data-value="sensex" onclick="switchIndexSubTab('sensex', this)">SENSEX</button>
-            </div>
-            <div class="flex flex-col gap-3 flex-1 overflow-auto min-h-0 pr-1">
-                <div id="index-panel-nifty" class="flex-1 flex flex-col overflow-hidden" style="min-height:190px">
-                    <h3 class="text-2xs font-bold uppercase tracking-wide mb-1 flex-shrink-0 flex items-center gap-1.5" style="color:#22c55e">
-                        <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 6px rgba(34,197,94,0.4)"></span> Nifty Setups
-                    </h3>
-                    <div id="index-nifty-table" class="glass-card-sm overflow-auto flex-1">
-                        <div class="p-6 text-center text-2xs" style="color:var(--text-muted)">Run Index scan to find Nifty setups</div>
-                    </div>
-                </div>
-                <div id="index-panel-sensex" class="flex-1 flex flex-col overflow-hidden hidden" style="min-height:190px">
-                    <h3 class="text-2xs font-bold uppercase tracking-wide mb-1 flex-shrink-0 flex items-center gap-1.5" style="color:#38bdf8">
-                        <span style="width:6px;height:6px;border-radius:50%;background:#38bdf8;display:inline-block;box-shadow:0 0 6px rgba(56,189,248,0.4)"></span> Sensex Setups
-                    </h3>
-                    <div id="index-sensex-table" class="glass-card-sm overflow-auto flex-1">
-                        <div class="p-6 text-center text-2xs" style="color:var(--text-muted)">Run Index scan to find Sensex setups</div>
-                    </div>
-                </div>
-                <div id="index-manual-desk" class="glass-card-sm p-3 flex-shrink-0" style="min-height:210px">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="text-2xs font-bold uppercase tracking-wide flex items-center gap-1.5" style="color:#fbbf24">
-                            <span style="width:6px;height:6px;border-radius:50%;background:#fbbf24;display:inline-block;box-shadow:0 0 6px rgba(251,191,36,0.4)"></span> Index Execution Desk
-                        </h3>
-                        <div class="flex items-center gap-2">
-                            <span id="index-manual-status" class="text-2xs" style="color:var(--text-muted)"></span>
-                            <button onclick="scrollToIndexOpenPositions()" class="btn-secondary px-2 py-1 rounded-lg text-2xs">Open Positions ↓</button>
-                            <button onclick="refreshIndexManualDesk()" id="btn-index-manual-refresh" class="btn-secondary px-2 py-1 rounded-lg text-2xs">Refresh</button>
-                        </div>
-                    </div>
-                    <div class="grid md:grid-cols-2 gap-3 mb-2">
-                        <div class="glass-card-sm p-2">
-                            <div class="text-2xs font-semibold mb-2" style="color:#22c55e">CE (Call) Desk</div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">Strike</span>
-                                    <input id="index-ce-strike" class="themed-input rounded px-2 py-1 text-2xs" placeholder="ATM default">
+
+            <div class="flex-1 overflow-auto min-h-0 pr-1">
+                <!-- desk -->
+                <div id="io-panel-desk" class="io-panel">
+                    <div class="grid lg:grid-cols-5 gap-3">
+                        <div class="glass-card-sm p-3 lg:col-span-2 self-start">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <h3 class="text-2xs font-bold uppercase tracking-wide" style="color:#fbbf24">New trade</h3>
+                                <div class="filter-pills io-index-pills" id="io-t-index-pills">
+                                    <button class="filter-pill active" data-value="NIFTY" onclick="ioSetIndex('NIFTY')">Nifty 50</button>
+                                    <button class="filter-pill" data-value="SENSEX" onclick="ioSetIndex('SENSEX')">Sensex</button>
                                 </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">Lots</span>
-                                    <input id="index-ce-lots" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="1" value="1" oninput="updateIndexManualAmount('ce')">
+                                <input type="hidden" id="io-t-index" value="NIFTY">
+                                <button onclick="ioLoadQuote()" class="btn-secondary px-2 py-0.5 rounded text-2xs ml-auto">Refresh</button>
+                            </div>
+                            <div class="flex flex-wrap gap-2 mb-2 items-end io-ticket-top">
+                                <div class="filter-pills" id="io-t-side">
+                                    <button class="filter-pill active" data-value="CE" onclick="ioSetSide('CE')">CALL (CE)</button>
+                                    <button class="filter-pill" data-value="PE" onclick="ioSetSide('PE')">PUT (PE)</button>
                                 </div>
-                                <div class="flex flex-col gap-1 col-span-2">
-                                    <span class="text-2xs" style="color:var(--text-muted)">SL Premium</span>
-                                    <input id="index-ce-sl" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0.05" step="0.05" placeholder="Auto" oninput="updateIndexManualAmount('ce')">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T1 Premium</span>
-                                    <input id="index-ce-t1" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0.05" step="0.05">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T1 Lots</span>
-                                    <input id="index-ce-t1-lots" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0" value="0">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T2 Premium</span>
-                                    <input id="index-ce-t2" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0.05" step="0.05">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T2 Lots</span>
-                                    <input id="index-ce-t2-lots" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0" value="0">
+                                <label class="io-field">Expiry
+                                    <select id="io-t-expiry" class="themed-input rounded px-2 py-1 text-2xs" onchange="ioLoadQuote()"></select>
+                                </label>
+                                <label class="io-field">Product
+                                    <select id="io-t-product" class="themed-input rounded px-2 py-1 text-2xs" onchange="ioPreview()">
+                                        <option value="INTRADAY">Intraday</option><option value="MARGIN">Overnight</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div class="text-2xs mb-1" style="color:var(--text-muted)">Strike · premium (ATM outlined)</div>
+                            <div id="io-strikes" class="io-strikes mb-2 text-2xs" style="color:var(--text-muted)">Loading the chain…</div>
+                            <!-- buy bar: right under the strikes -->
+                            <div class="io-buybar">
+                                <div id="io-preview" class="io-preview-line text-2xs"></div>
+                                <div class="io-buyrow">
+                                    <label class="io-field io-lots">Lots<input id="io-t-lots" type="number" min="1" value="1" class="themed-input rounded px-2 py-1 text-2xs" oninput="ioPreview()"></label>
+                                    <button onclick="ioBuy()" id="btn-io-buy" class="btn-primary px-4 py-2 rounded-lg text-2xs">Buy</button>
                                 </div>
                             </div>
-                            <div id="index-ce-amount" class="text-2xs mt-1" style="color:var(--text-muted)">CMP: - · Qty: - · Amount Required: -</div>
-                            <button onclick="saveIndexDeskPlan('ce')" class="btn-secondary w-full mt-2 px-2 py-1 rounded text-2xs">Save CE Plan</button>
-                            <button onclick="placeIndexManualTrade('CE')" id="btn-index-ce-buy" class="btn-primary w-full mt-2 px-2 py-1 rounded text-2xs">Buy CE @ CMP + Auto SL</button>
+                            <div id="io-buy-msg" class="text-2xs mt-1" style="color:var(--text-muted)"></div>
+                            <details id="io-t-rules" class="io-rules-box mt-2">
+                                <summary class="text-2xs"><b>Rules for this trade</b> <span id="io-t-rules-sum" style="color:var(--text-muted)"></span> <span class="io-edit-hint">edit</span></summary>
+                                <div class="grid grid-cols-3 gap-2 mt-2">
+                                    <label class="io-field">Loss ₹/lot<input id="io-t-loss-lot" type="number" min="0" step="100" class="themed-input rounded px-2 py-1 text-2xs" oninput="ioPreview()"></label>
+                                    <label class="io-field">Loss cap ₹<input id="io-t-loss-cap" type="number" min="0" step="100" class="themed-input rounded px-2 py-1 text-2xs" oninput="ioPreview()"></label>
+                                    <label class="io-field">Lock from ₹<input id="io-t-trail-start" type="number" min="0" step="100" class="themed-input rounded px-2 py-1 text-2xs" oninput="ioPreview()"></label>
+                                    <label class="io-field">First lock ₹<input id="io-t-trail-lock" type="number" min="0" step="100" class="themed-input rounded px-2 py-1 text-2xs" oninput="ioPreview()"></label>
+                                    <label class="io-field">Step ₹<input id="io-t-trail-step" type="number" min="0" step="100" class="themed-input rounded px-2 py-1 text-2xs" oninput="ioPreview()"></label>
+                                    <label class="io-field flex-row items-center gap-1 self-end"><input id="io-t-level-on" type="checkbox" checked onchange="ioPreview()"> Level stop on</label>
+                                    <label class="io-field col-span-3">Index level stop (15-min close)
+                                        <input id="io-t-level" type="number" step="5" class="themed-input rounded px-2 py-1 text-2xs" placeholder="Auto" oninput="ioPreview()">
+                                    </label>
+                                </div>
+                                <div id="io-t-level-why" class="io-reasons"></div>
+                            </details>
                         </div>
-                        <div class="glass-card-sm p-2">
-                            <div class="text-2xs font-semibold mb-2" style="color:#60a5fa">PE (Put) Desk</div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">Strike</span>
-                                    <input id="index-pe-strike" class="themed-input rounded px-2 py-1 text-2xs" placeholder="ATM default">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">Lots</span>
-                                    <input id="index-pe-lots" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="1" value="1" oninput="updateIndexManualAmount('pe')">
-                                </div>
-                                <div class="flex flex-col gap-1 col-span-2">
-                                    <span class="text-2xs" style="color:var(--text-muted)">SL Premium</span>
-                                    <input id="index-pe-sl" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0.05" step="0.05" placeholder="Auto" oninput="updateIndexManualAmount('pe')">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T1 Premium</span>
-                                    <input id="index-pe-t1" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0.05" step="0.05">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T1 Lots</span>
-                                    <input id="index-pe-t1-lots" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0" value="0">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T2 Premium</span>
-                                    <input id="index-pe-t2" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0.05" step="0.05">
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <span class="text-2xs" style="color:var(--text-muted)">T2 Lots</span>
-                                    <input id="index-pe-t2-lots" class="themed-input rounded px-2 py-1 text-2xs" type="number" min="0" value="0">
-                                </div>
-                            </div>
-                            <div id="index-pe-amount" class="text-2xs mt-1" style="color:var(--text-muted)">CMP: - · Qty: - · Amount Required: -</div>
-                            <button onclick="saveIndexDeskPlan('pe')" class="btn-secondary w-full mt-2 px-2 py-1 rounded text-2xs">Save PE Plan</button>
-                            <button onclick="placeIndexManualTrade('PE')" id="btn-index-pe-buy" class="btn-primary w-full mt-2 px-2 py-1 rounded text-2xs">Buy PE @ CMP + Auto SL</button>
+                        <div class="lg:col-span-3 flex flex-col gap-2">
+                            <div id="io-positions" class="flex flex-col gap-2"></div>
+                            <div id="io-closed-today"></div>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between mt-2 mb-1">
-                        <h4 class="text-2xs font-semibold uppercase tracking-wide" style="color:#a5b4fc">Open Positions (Live Editable)</h4>
-                        <span class="text-2xs" style="color:var(--text-muted)">Use row-level Save to modify live SL/T1/T2</span>
+                    <div class="glass-card-sm p-3 mt-3 text-2xs">
+                        <div class="font-semibold mb-1" style="color:var(--text-heading)">Activity</div>
+                        <div id="io-activity" class="io-activity"></div>
                     </div>
-                    <div id="index-manual-open" class="overflow-auto" style="max-height:180px;min-height:72px;border:1px dashed var(--glass-border);border-radius:8px;padding:2px">
-                        <div class="text-2xs text-center p-2" style="color:var(--text-muted)">No open manual positions</div>
+                </div>
+
+                <!-- journal -->
+                <div id="io-panel-journal" class="io-panel hidden">
+                    <div class="glass-card-sm p-3 mb-2 flex items-center gap-2 text-2xs">
+                        <span style="color:var(--text-muted)">Closed positions in the last</span>
+                        <select id="io-j-days" class="themed-input rounded px-2 py-1 text-2xs" onchange="ioLoadJournal()">
+                            <option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option>
+                        </select>
+                    </div>
+                    <div id="io-journal" class="text-2xs"></div>
+                </div>
+
+                <!-- settings -->
+                <div id="io-panel-settings" class="io-panel hidden">
+                    <div class="glass-card-sm p-3 text-2xs">
+                        <div id="io-settings-form" class="flex flex-col gap-3"></div>
+                        <div class="flex items-center gap-2 mt-3">
+                            <button onclick="ioSaveSettings()" id="btn-io-save-settings" class="btn-primary px-3 py-1 rounded-lg text-2xs">Save settings</button>
+                            <button onclick="ioEnableDesktopNotifications()" class="btn-secondary px-3 py-1 rounded-lg text-2xs">Enable desktop notifications</button>
+                            <span id="io-settings-msg" style="color:var(--text-muted)"></span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -966,5 +950,6 @@
     </main>
 
     <script src="/js/app.js"></script>
+    <script src="/js/index_options.js"></script>
 </body>
 </html>

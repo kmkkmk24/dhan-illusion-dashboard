@@ -52,6 +52,63 @@ EXCHANGE_SEGMENTS = {
 INSTRUMENT_SCRIP_MASTER_URL = "https://images.dhan.co/api-data/api-scrip-master-detailed.csv"
 
 
+# ── automatic renewal when Dhan rejects the access token ──────────────────
+# A token can die before its expiry (Dhan keeps one active token: generating a new one elsewhere kills
+# the old). Without this, every call fails until the 06:00 check. Any response that says the token is
+# invalid starts one background renewal through token_manager (validate, then RenewToken / saved TOTP,
+# itself rate-limited to one real attempt per 5 minutes). Re-triggered at most every AUTH_RETRIGGER_SEC.
+
+AUTH_RETRIGGER_SEC = 120.0
+_AUTH_MARKERS = ("Invalid Token", "Authentication Failed", "Client ID or Token invalid", "DH-901",
+                 '"807"', '"808"', '"809"', "Token expired", "token expired")
+_auth_state: dict = {"last": 0.0, "task": None, "triggers": 0}
+
+
+def looks_like_auth_failure(status: int, text: str) -> bool:
+    """401, or a Dhan error body saying the token / client id is invalid (DH-906 alone is an order error)."""
+    if status == 401:
+        return True
+    return status in (400, 403) and any(m in (text or "") for m in _AUTH_MARKERS)
+
+
+def _schedule_token_renewal(reason: str) -> bool:
+    now = time.monotonic()
+    task = _auth_state.get("task")
+    if task is not None and not task.done():
+        return False
+    if _auth_state["last"] and now - _auth_state["last"] < AUTH_RETRIGGER_SEC:
+        return False
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    _auth_state["last"] = now
+    _auth_state["triggers"] += 1
+
+    async def _run():
+        from backend.services.token_manager import ensure_valid_token
+
+        res = await ensure_valid_token()
+        logger.warning("Dhan rejected the access token (%s); automatic renewal: %s", reason,
+                       {k: res.get(k) for k in ("success", "action", "method", "message") if res.get(k) is not None})
+
+    _auth_state["task"] = loop.create_task(_run())
+    return True
+
+
+async def _on_dhan_response(response: httpx.Response) -> None:
+    """httpx response hook: start a token renewal when Dhan says the token is no longer valid."""
+    if response.status_code not in (400, 401, 403):
+        return
+    try:
+        await response.aread()
+        text = response.text[:600]
+    except Exception:
+        return
+    if looks_like_auth_failure(response.status_code, text):
+        _schedule_token_renewal(f"HTTP {response.status_code} on {response.request.url.path}")
+
+
 class DhanClient:
     def __init__(
         self,
@@ -103,6 +160,7 @@ class DhanClient:
                 base_url=BASE_URL,
                 headers=self.headers,
                 timeout=30.0,
+                event_hooks={"response": [_on_dhan_response]},
             )
         return self._http_client
 
@@ -493,6 +551,50 @@ class DhanClient:
             logger.error(f"Error fetching option chain for {security_id}: {e}")
             return None
 
+    async def get_rolling_option_data(
+        self,
+        *,
+        security_id: str,
+        exchange_segment: str,
+        instrument: str,
+        expiry_flag: str,
+        expiry_code: int,
+        strike: str,
+        option_type: str,
+        interval: int,
+        from_date: str,
+        to_date: str,
+    ) -> Optional[dict]:
+        """
+        Expired-options intraday data (Dhan Data API): candles of the option that was at
+        `strike` ("ATM", "ATM+1", "ATM-2", ...) relative to spot at each bar.
+        option_type CALL|PUT, expiry_flag WEEK|MONTH, expiry_code 1=near 2=next 3=far,
+        dates YYYY-MM-DD; Dhan serves ONE day per call (from=day, to=day+1).
+        Returns the `data` object ({"ce": {...}, "pe": null} with parallel arrays) or None.
+        """
+        client = await self._get_client()
+        payload = {
+            "exchangeSegment": exchange_segment,
+            "interval": str(interval),
+            "securityId": str(security_id),
+            "instrument": instrument,
+            "expiryFlag": expiry_flag,
+            "expiryCode": str(int(expiry_code)),
+            "strike": strike,
+            "drvOptionType": option_type,
+            "requiredData": ["open", "high", "low", "close", "iv", "volume", "strike", "oi", "spot"],
+            "fromDate": from_date,
+            "toDate": to_date,
+        }
+        try:
+            response = await client.post("/charts/rollingoption", json=payload)
+            response.raise_for_status()
+            data = response.json()
+            return data.get("data") if isinstance(data, dict) else None
+        except Exception as e:
+            logger.error(f"Error fetching rolling option data {strike} {option_type}: {e}")
+            return None
+
     async def get_market_quote_ltp(
         self,
         security_ids: list[str],
@@ -743,10 +845,10 @@ class DhanClient:
             return None
 
     async def get_forever_orders(self) -> Optional[list]:
-        """Get all active forever/GTT orders."""
+        """Get all forever/GTT orders (Dhan v2 serves the list at /forever/orders; /forever/all is a 404)."""
         client = await self._get_client()
         try:
-            response = await client.get("/forever/all")
+            response = await client.get("/forever/orders")
             response.raise_for_status()
             return response.json()
         except Exception as e:

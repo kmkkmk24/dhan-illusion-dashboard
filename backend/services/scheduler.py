@@ -198,16 +198,14 @@ async def _poll_telegram_callbacks():
 
 async def _run_order_safety_jobs():
     """
-    Every 15s on market days: protect newly-filled entries (OCO / SL GTT) and
-    run manual index T1/T2 exits. Runs server-side so exits don't depend on a
-    browser tab being open.
+    Every 15s on market days: protect newly-filled entries (OCO / SL GTT).
+    Runs server-side so protection doesn't depend on a browser tab being open.
     """
     if not is_market_day():
         return
     from backend.models.database import get_session_factory
     from backend.services.dhan_client import DhanClient
     from backend.services.order_safety import ensure_protection_all
-    from backend.api.index_trading import run_manual_monitor
 
     db = get_session_factory()()
     client = None
@@ -216,9 +214,6 @@ async def _run_order_safety_jobs():
         for row in await ensure_protection_all(db, client):
             if row.get("state") not in {"awaiting_fill", "protected"}:
                 logger.warning("Order protection: %s", row)
-        result = await run_manual_monitor(db, index="all")
-        if result.get("events"):
-            logger.info("Manual monitor events: %s", result["events"])
     except Exception as e:
         logger.error("Order safety job failed: %s", e, exc_info=True)
     finally:
@@ -234,7 +229,7 @@ async def _run_swing_eod():
     from backend.models.database import get_session_factory
     from backend.services.dhan_client import DhanClient
     from backend.services.swing import engine, trades
-    from backend.services.swing.notify import send_swing_digest
+    from backend.services.swing.notify import send_after_scan
 
     last = engine.load_last_run()
     from backend.services.market_calendar import today_ist
@@ -247,12 +242,29 @@ async def _run_swing_eod():
         summary = await engine.SwingEngine(db, dhan=client).run()
         advice = await trades.manage_eod(db, client, engine.CandleStore())
         if summary.get("ok") and summary.get("as_of") == today_ist().isoformat():
-            await send_swing_digest(db, summary, advice)
+            await send_after_scan(db, summary, advice)
         logger.info("Swing EOD: %s", {k: summary.get(k) for k in ("ok", "as_of", "setups", "top_picks", "seconds")})
     except Exception as e:
         logger.error("Swing EOD failed: %s", e, exc_info=True)
     finally:
         await client.close()
+        db.close()
+
+
+async def _run_swing_weekly_digest():
+    """Saturday morning: the full swing digest (weekly mode; daily mode sends it every evening instead)."""
+    from backend.models.database import get_session_factory
+    from backend.services.swing.notify import send_weekly_digest
+    from backend.services.swing.settings import get_settings as swing_settings
+
+    if swing_settings().get("digest_mode") != "weekly":
+        return
+    db = get_session_factory()()
+    try:
+        logger.info("Swing weekly digest: %s", await send_weekly_digest(db))
+    except Exception as e:
+        logger.error("Swing weekly digest failed: %s", e, exc_info=True)
+    finally:
         db.close()
 
 
@@ -279,6 +291,39 @@ async def _run_swing_intraday():
     finally:
         await client.close()
         db.close()
+
+
+async def _run_swing_live():
+    """Market hours, every 5s: swing fills / paper exits / breakout alerts on Dhan's live streams."""
+    from backend.services.market_calendar import is_market_open
+
+    if not is_market_open():
+        return
+    from backend.models.database import get_session_factory
+    from backend.services.dhan_client import DhanClient
+    from backend.services.swing.live import fast_tick
+
+    db = get_session_factory()()
+    client = DhanClient()
+    try:
+        res = await fast_tick(db, client)
+        if res.get("events") or res.get("breakouts"):
+            logger.info("Swing live: %s", res)
+    except Exception as e:
+        logger.error("Swing live job failed: %s", e, exc_info=True)
+    finally:
+        await client.close()
+        db.close()
+
+
+async def _run_index_controller_supervisor():
+    """Keep the index trade controller loop alive (it idles while switched off in Index settings)."""
+    from backend.services.index_options.controller import ensure_running
+
+    try:
+        await ensure_running()
+    except Exception as e:
+        logger.error("Index controller supervisor failed: %s", e, exc_info=True)
 
 
 async def _run_daily_ipo_refresh():
@@ -446,9 +491,27 @@ def start_scheduler():
             replace_existing=True, max_instances=1, coalesce=True,
         )
     _scheduler.add_job(
+        _run_swing_weekly_digest,
+        CronTrigger(day_of_week="sat", hour=9, minute=0, timezone="Asia/Kolkata"),
+        id="swing_weekly_digest", name="Swing weekly digest (Sat 09:00)",
+        replace_existing=True, max_instances=1, coalesce=True,
+    )
+    _scheduler.add_job(
         _run_swing_intraday,
         CronTrigger(day_of_week="mon-fri", hour="9-15", minute="*/2", timezone="Asia/Kolkata"),
         id="swing_intraday", name="Swing trades monitor (2 min)",
+        replace_existing=True, max_instances=1, coalesce=True,
+    )
+    _scheduler.add_job(
+        _run_swing_live, "interval", seconds=5,
+        id="swing_live", name="Swing live streams (5s)",
+        replace_existing=True, max_instances=1, coalesce=True,
+    )
+
+    # Index trade controller (take / manage / exit Nifty and Sensex option positions).
+    _scheduler.add_job(
+        _run_index_controller_supervisor, "interval", seconds=20,
+        id="index_controller", name="Index trade controller supervisor (20s)",
         replace_existing=True, max_instances=1, coalesce=True,
     )
 

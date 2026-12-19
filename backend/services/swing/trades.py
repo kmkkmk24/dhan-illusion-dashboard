@@ -355,11 +355,15 @@ async def monitor(db: Session, client) -> list[dict]:
             logger.exception("swing monitor failed for trade %s", t.id)
             events.append({"trade_id": t.id, "symbol": t.symbol, "event": "error", "detail": str(e)[:200]})
     db.commit()
+    await alert_events(events)
+    return events
+
+
+async def alert_events(events: list[dict]) -> None:
     for ev in events:
         if ev.get("event") in ("filled", "sl_hit", "target_hit", "entry_cancelled"):
             await _alert(f"Swing <b>{ev['symbol']}</b>: {ev['event'].replace('_', ' ')}"
                          + (f" @ ₹{ev['price']:,.2f}" if ev.get("price") else ""))
-    return events
 
 
 def _write_state(t: Trade, st: dict) -> None:

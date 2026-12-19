@@ -96,6 +96,7 @@ swing:
   max_open_trades: 6
   max_per_sector: 2          # top picks per sector (concentration control)
   auto_trail: false          # true = the app moves the broker stop-loss GTT itself
+  digest_mode: weekly        # weekly = full Telegram digest Sat 09:00, weekdays only actions; daily = every evening
   min_price: 50
   max_price: 0               # 0 = no cap
   min_turnover_cr: 5         # 20-day average traded value (crore) to enter the universe
@@ -104,6 +105,19 @@ swing:
   # setup_params:            # detector thresholds (see backend/services/swing/setups.py SetupParams)
   #   max_risk_pct: 8.0
   #   flag_min_pole_pct: 15.0
+
+# ── Index options engine (Index Trading tab: NIFTY options buying) ──
+# Every key is optional; defaults live in backend/services/index_options/settings.py and the
+# dashboard (Index Trading → Settings) overrides them in data/index_options/settings.json.
+index_options:
+  risk_per_trade: 3000         # max INR lost if the premium stop is hit
+  daily_max_loss: 8000         # no new entries once realised loss + open risk reaches this
+  t1_fraction: 0.5             # book half at T1, stop to cost, trail the rest
+  min_premium_sl_pct: 12       # stops tighter than this % of premium are widened (option noise)
+  # event_dates:               # 1–3 week trades exit the trading day before these
+  #   - "2026-12-04 RBI policy"
+  # underlyings:
+  #   nifty: {security_id: "13", segment: "IDX_I", vix_security_id: "21", lot_size: 65}
 
 # ── Server Settings ──
 server:

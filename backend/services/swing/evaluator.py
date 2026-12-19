@@ -25,9 +25,12 @@ from typing import Optional
 import pandas as pd
 
 
-def evaluate_plan(plan: dict, after: pd.DataFrame, *, max_wait: int = 10, max_hold: int = 30) -> dict:
+def evaluate_plan(plan: dict, after: pd.DataFrame, *, max_wait: int = 10, max_hold: int = 30,
+                  be_at_r: Optional[float] = None) -> dict:
     """
     plan: {entry, stop, target1, target2}; after: candles strictly after the suggestion day.
+    be_at_r: also move the stop to the fill once the high reaches fill + be_at_r x risk (from the next
+    candle on, since the order of high and low inside one daily candle is unknown). None = only at T1.
     Returns {status, triggered_on, fill, exit_on, exit_price, r, mfe_r, mae_r, days_held, t1_hit}.
     status: pending | no_trigger | invalidated | open | win | loss | breakeven | timeout
     """
@@ -77,6 +80,8 @@ def evaluate_plan(plan: dict, after: pd.DataFrame, *, max_wait: int = 10, max_ho
         if not half_booked and h >= t1:
             half_booked, booked_r = True, (t1 - fill) / risk_r
             out["t1_hit"] = True
+            cur_stop = max(cur_stop, fill)
+        if be_at_r is not None and h >= fill + be_at_r * risk_r:
             cur_stop = max(cur_stop, fill)
         if h >= t2:
             px = max(o, t2) if j > trig_i else t2

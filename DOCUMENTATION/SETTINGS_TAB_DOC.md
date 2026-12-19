@@ -29,6 +29,14 @@ This document explains what happens in the **Settings** tab.
 ## 4) Token management
 - **POST** `/api/settings/token/refresh`
   - Triggers token renewal via Dhan.
+- Automatic renewal:
+  - **Daily at 06:00 IST**, and once at server start.
+  - **As soon as Dhan rejects the token** (HTTP 401, "Invalid Token", "Authentication Failed"). A token
+    can die before its expiry when a newer one is generated for the account.
+  - How it runs: the shared `DhanClient` starts one background renewal through `token_manager`. That
+    validates the token first, then tries RenewToken, then the saved PIN + TOTP.
+  - Limits: re-triggered at most every 2 minutes; a real renewal attempt at most every 5 minutes.
+  - Ordinary order errors don't trigger it.
 
 ## 5) Backups
 - **POST** `/api/settings/backup/now`

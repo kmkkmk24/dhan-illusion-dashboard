@@ -95,6 +95,31 @@ def create_session(db: Session, user_id: int) -> AppSession:
     return session
 
 
+def session_ttl_hours() -> int:
+    return max(1, int((get_config().get("auth") or {}).get("session_ttl_hours", 24)))
+
+
+def extend_session(db: Session, token: str | None) -> datetime | None:
+    """
+    Sliding sessions: when a valid session has used up more than a tenth of its lifetime, push its expiry to
+    now + TTL (so it only ends after TTL hours of no use). Returns the new expiry when it was extended.
+    Writes at most about ten times per TTL, not on every request.
+    """
+    if not token:
+        return None
+    sess = (db.query(AppSession)
+            .filter(AppSession.token == token, AppSession.expires_at > datetime.utcnow()).first())
+    if not sess:
+        return None
+    ttl = timedelta(hours=session_ttl_hours())
+    new_exp = datetime.utcnow() + ttl
+    if new_exp - sess.expires_at < ttl / 10:
+        return None
+    sess.expires_at = new_exp
+    db.commit()
+    return new_exp
+
+
 def delete_session(db: Session, token: str | None) -> None:
     if not token:
         return

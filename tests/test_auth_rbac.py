@@ -153,3 +153,24 @@ def test_dhan_error_text_redacts_pin_and_tokens():
     assert _dhan_error_text({"errorCode": "DH-906", "errorMessage": "Invalid Token"}) == "DH-906 Invalid Token"
     assert _extract_token({"data": {"access_token": jwt}}) == jwt
     assert _extract_token({"accessToken": jwt}) == jwt and _extract_token({"status": "error"}) is None
+
+
+def test_active_use_slides_the_session_and_expired_is_401(app_db):
+    from datetime import datetime, timedelta
+
+    c = login("adm", "pw-a")
+    db = app_db()
+    sess = db.query(T.AppSession).order_by(T.AppSession.id.desc()).first()
+    sess.expires_at = datetime.utcnow() + timedelta(hours=2)          # nearly used up
+    db.commit()
+    r = c.get("/api/settings/credentials/status")
+    assert r.status_code == 200 and "illusion_session" in r.headers.get("set-cookie", "")
+    db.expire_all()
+    sess = db.query(T.AppSession).filter_by(id=sess.id).one()
+    assert sess.expires_at > datetime.utcnow() + timedelta(hours=23)  # pushed to a full TTL again
+    r = c.get("/api/settings/credentials/status")
+    assert r.status_code == 200 and "set-cookie" not in r.headers     # fresh: no write, no new cookie
+    sess.expires_at = datetime.utcnow() - timedelta(seconds=1)        # idle past the TTL
+    db.commit()
+    assert c.get("/api/settings/credentials/status").status_code == 401
+    db.close()

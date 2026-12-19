@@ -21,8 +21,17 @@ The first scan back-fills ~1,000 stocks (≈30 min, once). Afterwards a scan tak
 Splits/bonuses are detected from the bhavcopy's `PREV_CLOSE` and the stored history is rescaled.
 
 Schedule (`scheduler.py`): EOD scan 18:45 IST (retry 20:30 if the bhavcopy was late), then trade advice
-and the Telegram digest. During market hours every 2 min: fill detection, protection retries, exit
-detection, breakout alerts for top picks.
+and Telegram. Telegram follows Risk settings → *Telegram alerts* (`digest_mode`):
+- **weekly** (default): the full digest (top picks, open-trade advice) goes out **Saturday 09:00**. On
+  weekday evenings a message is sent only when something needs doing:
+  - open-trade actions of medium severity (urgent ones are already sent one by one);
+  - top picks whose idea died (closed below the stop, or expired), with a reminder to cancel a pending
+    buy order on that stock.
+
+  Quiet days send nothing.
+- **daily**: the full digest every evening, as before. During market hours every 2 min: fill detection, protection retries, exit
+detection, breakout alerts for top picks. On top of that, a 5-second live check (`live.py`) runs on
+Dhan's live streams (below); the 2-minute pass stays as the fallback.
 
 ## Setups (`setups.py`)
 
@@ -93,7 +102,28 @@ End-of-day advice: failed breakout (close < entry −2% within 3 sessions → ex
 21-EMA (10-EMA for flags) − ½ ATR, 10 sessions < +0.5R → time stop, results within 2 days → tighten.
 `auto_trail: true` applies stop moves to the Dhan GTT automatically.
 
+## Live streams (`live.py`)
+
+Swing shares Dhan's two live streams with Index Trading (`backend/services/dhan_streams.py`, one
+connection each, subscribed to the union of what both sections need):
+
+- **Order updates:** a fill on a swing stock (entry GTT, an OCO leg, a manual order in the Dhan app) runs
+  the full monitor straight away, so a new position gets its OCO protection within seconds instead of up
+  to 2 minutes, and closes or rejected protection are handled at once.
+- **Live prices:** subscribed for open and pending swing trades plus the watched setups (top picks and
+  A-grade ready ones):
+  - paper trades fill and exit on ticks;
+  - breakout alerts fire within seconds of a stock crossing its entry;
+  - a live trade whose price falls below the stop's limit price is flagged at once.
+
+Live exits themselves are unchanged: they always sat at Dhan as the OCO order. The end-of-day advice
+still runs on daily candles. With no swing trades or watched setups nothing is subscribed, and the
+streams stop on their own once no section uses them for 90 s.
+
 ## Accuracy (`evaluator.py`)
+
+Every Swing table keeps its header row visible while you scroll inside it, and sorts by any column when you click its header (first click high to low, second low to high; blanks always last).
+
 
 Suggested plans (ready/triggered, grade ≥ B, not wide) are replayed honestly: gap-up fills at the open,
 gap-down through the stop fills at the open, stop first if stop and target hit the same day, invalidated

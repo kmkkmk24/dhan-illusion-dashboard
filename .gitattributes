@@ -1,0 +1,4 @@
+# Linux deploy files must keep LF line endings even when committed from Windows
+deploy/** text eol=lf
+*.sh text eol=lf
+.github/** text eol=lf

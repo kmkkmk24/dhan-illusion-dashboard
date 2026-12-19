@@ -1,0 +1,78 @@
+# Tests on every push and pull request; deploy to the Oracle VM when a push to dev says so.
+#
+#   [deploy]   in the commit message: deploy after the tests pass (parked until 15:40 IST in market hours)
+#   [deploy!]  in the commit message: deploy now, even during market hours
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   DEPLOY_HOST        80.225.254.132
+#   DEPLOY_SSH_KEY     private half of the key whose public half is in ~deploy/.ssh/authorized_keys on the VM
+#   DEPLOY_KNOWN_HOSTS output of: ssh-keyscan -t ed25519 80.225.254.132
+name: tests-and-deploy
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Deploy even during market hours"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"          # same as the VM
+          cache: pip
+      - name: Install requirements
+        run: pip install -r requirements.txt
+      - name: Run the test suite
+        env:
+          TZ: Asia/Kolkata
+        run: python -m pytest -q -p no:warnings
+
+  deploy:
+    needs: test
+    if: >-
+      github.ref == 'refs/heads/dev' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy'))
+      )
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Deploy to the VM
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          DISPATCH_FORCE: ${{ github.event.inputs.force }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          force=""
+          case "$MESSAGE" in *"[deploy!]"*) force=" force" ;; esac
+          [ "$DISPATCH_FORCE" = "true" ] && force=" force"
+          echo "Deploying $SHA${force:+ (forced)}"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              "deploy@$HOST" "deploy $SHA$force"
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

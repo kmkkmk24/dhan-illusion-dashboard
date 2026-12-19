@@ -1,0 +1,10 @@
+# Weekdays 15:40 IST: apply a deploy parked during market hours. Installed to /etc/systemd/system/.
+[Unit]
+Description=Apply parked Dhan dashboard deploys after the market closes
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 15:40:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

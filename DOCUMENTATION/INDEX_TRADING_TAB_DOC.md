@@ -16,7 +16,7 @@ nothing is picked up, changed or sold. The desk shows which Dhan positions *woul
 
 - Every **long option position on a managed index** (Nifty on NSE_FNO, Sensex on BSE_FNO; Settings →
   managed indices) in your Dhan account. That covers buys from the desk and buys in the Dhan app,
-  intraday and overnight (carry-forward). Positions that already exist when you switch the controller on
+  Intraday and Normal (NRML, carry-forward). Positions that already exist when you switch the controller on
   are picked up too.
 - Short option positions are ignored.
 - Each position is keyed by security id **and** product (INTRADAY and MARGIN rows are managed separately).
@@ -90,7 +90,7 @@ position; *Auto level* recalculates it.
 
 | Backup | Order | Level |
 |---|---|---|
-| Premium stop | intraday: a regular STOP_LOSS_MARKET order for the day (same product, so it can only close the position); overnight: a forever (GTT) order | the higher of the loss-stop price `avg − loss/qty` and the lock price `avg + lock/qty` |
+| Premium stop | intraday: a regular STOP_LOSS_MARKET order for the day (same product, so it can only close the position); Normal (NRML): a forever (GTT) order | the higher of the loss-stop price `avg − loss/qty` and the lock price `avg + lock/qty` |
 | Index level | Dhan conditional order (`/alerts/orders`): IDX_I condition on the 15-minute timeframe, market sell of the option | the app's level **plus 0.5 × ATR** beyond it, as an emergency net. Dhan's condition fires on a touch, so it must sit beyond the app's own 15-minute-close level |
 
 The backups follow every rule change, add, partial exit and lock rise. When a position closes outside the
@@ -109,7 +109,7 @@ too. Dhan's kill switch is **not** used, so your other trading is unaffected.
 
 ## 6) Desk (new trade ticket)
 
-Pick the index, expiry, product (intraday / overnight), side and strike (ATM outlined, premium shown).
+Pick the index, expiry, product (Intraday / Normal (NRML); default in Settings → Desk default product), side and strike (ATM outlined, premium shown).
 Lots and the rules default from Settings and can be changed for this trade only. The preview shows cost,
 loss stop and its premium price, the lock and the level stop. **Buy** sends a limit at the ask, then
 market for the rest after 3 s. The position is picked up straight away with the ticket's rules.

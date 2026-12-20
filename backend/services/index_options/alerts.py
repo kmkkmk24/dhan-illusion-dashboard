@@ -96,7 +96,8 @@ async def controller_alert(t, event: str, detail: Optional[dict] = None, view: O
     d, v = detail or {}, view or {}
     title = f"{TITLES.get(event, event)} · {t.symbol}"
     if event == "picked_up":
-        body = (f"{v.get('qty')} qty at {_rs(v.get('avg'))} ({v.get('product')}, from "
+        product = "Intraday" if v.get("product") == "INTRADAY" else "Normal (NRML)"
+        body = (f"{v.get('qty')} qty at {_rs(v.get('avg'))} ({product}, from "
                 f"{'the desk' if v.get('source') == 'DESK' else 'the Dhan app'}). {_rules_line(v)}")
         if (v.get("rules") or {}).get("level_reason"):
             body += f"\nLevel: {v['rules']['level_reason']}"

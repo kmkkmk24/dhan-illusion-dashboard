@@ -30,6 +30,8 @@ function ioPnlColor(x) { return (x || 0) > 0 ? '#22c55e' : (x || 0) < 0 ? '#ef44
 function ioVal(id) { const el = document.getElementById(id); const v = el ? String(el.value).trim() : ''; return v === '' ? null : Number(v); }
 function ioSet(id, v) { const el = document.getElementById(id); if (el) el.value = (v === null || v === undefined) ? '' : v; }
 function ioTime(iso) { return iso ? String(iso).slice(11, 19) : ''; }
+// Dhan's names: INTRADAY = Intraday, MARGIN = Normal (NRML, carries overnight)
+function ioProduct(p) { return p === 'INTRADAY' ? 'Intraday' : 'Normal (NRML)'; }
 
 async function ioFetch(path, opts = {}) {
     const resp = await fetch(`${IO_API}${path}`, {
@@ -286,7 +288,7 @@ function ioPositionCard(t) {
     return `<div class="glass-card-sm p-3 io-pos ${t.managed ? '' : 'io-dim'}" id="io-pos-${t.id}">
         <div class="flex items-baseline justify-between gap-2 flex-wrap">
             <div><b style="color:var(--text-heading)">${ioEsc(t.label)}</b>
-                <span style="color:var(--text-muted)"> · ${ioEsc(t.expiry || '')} · ${t.qty} qty (${ioN(t.lots, t.lots % 1 ? 2 : 0)} lot${t.lots === 1 ? '' : 's'}) · ${t.product === 'INTRADAY' ? 'Intraday' : 'Overnight'} · from ${t.source === 'DESK' ? 'desk' : 'Dhan app'}</span>
+                <span style="color:var(--text-muted)"> · ${ioEsc(t.expiry || '')} · ${t.qty} qty (${ioN(t.lots, t.lots % 1 ? 2 : 0)} lot${t.lots === 1 ? '' : 's'}) · ${ioProduct(t.product)} · from ${t.source === 'DESK' ? 'desk' : 'Dhan app'}</span>
                 ${t.managed ? '' : ioChip('paused', 'warn')} ${t.exiting ? ioChip('exiting…', 'warn') : ''}</div>
             <span><span class="io-age" data-k="${ioEsc(t.live_key)}"></span>
             <b class="io-live-pnl" data-k="${ioEsc(t.live_key)}" data-avg="${t.avg}" data-qty="${t.qty}" style="color:${ioPnlColor(pnl)};font-size:0.85rem">${pnl === null ? '—' : ioSigned(pnl)}</b></span>
@@ -559,7 +561,7 @@ async function ioBuy() {
     const lvl = ioVal('io-t-level');
     if (lvl !== null) body.level = lvl;
     const qty = lots * q.lot_size;
-    if (!confirm(`LIVE order: buy ${qty} × ${q.index} ${_io.strike} ${_io.side} (${q.expiry}, ${product === 'INTRADAY' ? 'intraday' : 'overnight'}) with a limit at the ask, then market for any rest after a few seconds?`)) return;
+    if (!confirm(`LIVE order: buy ${qty} × ${q.index} ${_io.strike} ${_io.side} (${q.expiry}, ${ioProduct(product)}) with a limit at the ask, then market for any rest after a few seconds?`)) return;
     const msg = document.getElementById('io-buy-msg');
     const btn = document.getElementById('btn-io-buy');
     btn.disabled = true;
@@ -611,7 +613,7 @@ async function ioLoadJournal() {
             <div class="glass-card-sm overflow-auto"><table class="io-table">
                 <tr><th>Closed</th><th>Position</th><th>Source</th><th>Product</th><th>Qty</th><th>Avg</th><th>Exit</th><th>P&amp;L</th><th>Reason</th></tr>
                 ${(j.trades || []).map(t => `<tr><td>${ioEsc((t.exit_at || '').replace('T', ' ').slice(0, 16))}</td><td>${ioEsc(t.label)}</td>
-                    <td>${t.source === 'DESK' ? 'desk' : 'Dhan app'}</td><td>${t.product === 'INTRADAY' ? 'Intraday' : 'Overnight'}</td>
+                    <td>${t.source === 'DESK' ? 'desk' : 'Dhan app'}</td><td>${ioProduct(t.product)}</td>
                     <td>${ioN(t.qty)}</td><td>${ioRs(t.avg, 2)}</td><td>${ioRs(t.exit_price, 2)}</td>
                     <td style="color:${ioPnlColor(t.realized)}">${ioSigned(t.realized)}</td><td>${ioEsc(t.exit_reason || '')}</td></tr>`).join('')}
             </table></div>`;
@@ -667,7 +669,7 @@ function ioRenderSettings() {
         let input = '';
         if (type === 'bool') input = `<input type="checkbox" id="io-s-${key}" ${v ? 'checked' : ''}>`;
         else if (type === 'indices') input = ['NIFTY', 'SENSEX'].map(n => `<label class="mr-2"><input type="checkbox" class="io-s-idx" value="${n}" ${(v || []).includes(n) ? 'checked' : ''}> ${n === 'NIFTY' ? 'Nifty' : 'Sensex'}</label>`).join('');
-        else if (type === 'product') input = `<select id="io-s-${key}" class="themed-input rounded px-2 py-1 text-2xs"><option value="INTRADAY" ${v === 'INTRADAY' ? 'selected' : ''}>Intraday</option><option value="MARGIN" ${v === 'MARGIN' ? 'selected' : ''}>Overnight</option></select>`;
+        else if (type === 'product') input = `<select id="io-s-${key}" class="themed-input rounded px-2 py-1 text-2xs"><option value="INTRADAY" ${v === 'INTRADAY' ? 'selected' : ''}>Intraday</option><option value="MARGIN" ${v === 'MARGIN' ? 'selected' : ''}>Normal (NRML)</option></select>`;
         else input = `<input id="io-s-${key}" type="${type === 'num' ? 'number' : 'text'}" step="any" value="${ioEsc(v ?? '')}" class="themed-input rounded px-2 py-1 text-2xs">`;
         const hint = help ? `<small style="color:var(--text-muted)">${ioEsc(help)}</small>` : '';
         if (type === 'bool') return `<div class="io-field"><label class="flex items-center gap-2" style="color:var(--text-heading)">${input} ${label}</label>${hint}</div>`;

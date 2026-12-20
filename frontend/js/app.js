@@ -135,6 +135,59 @@ function initSidebar() {
     if (collapsed) document.querySelector('.sidebar').classList.add('collapsed');
 }
 
+// --- Phones / narrow tablets (≤ 900px): slide-out menu behind the ☰ top bar ---
+
+const COMPACT_MQ = window.matchMedia('(max-width: 900px)');
+function isCompact() { return COMPACT_MQ.matches; }
+
+function openMobileNav() {
+    document.body.classList.add('nav-open');
+    document.querySelector('.mobile-menu-btn')?.setAttribute('aria-expanded', 'true');
+}
+
+function closeMobileNav() {
+    document.body.classList.remove('nav-open');
+    document.querySelector('.mobile-menu-btn')?.setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('nav-open')) closeMobileNav();
+});
+
+/** Show the open page's name in the phone top bar. */
+function _setMobileTitle(tab) {
+    const el = document.getElementById('mobile-title');
+    const label = document.querySelector(`#tab-${tab} span`)?.textContent?.trim();
+    if (el && label) el.textContent = label;
+}
+
+/**
+ * Desktop: menu groups are hover flyouts moved to <body> (the sidebar clips them).
+ * Compact: each group's menu sits inside the sidebar under its header and opens on tap;
+ * the collapsed (icon-only) sidebar does not apply. Re-run when the screen crosses 900px.
+ */
+function _applyNavMode() {
+    const sidebar = document.querySelector('.sidebar');
+    const compact = isCompact();
+    document.querySelectorAll('.nav-group').forEach(group => {
+        const menu = _navSubmenu(group.dataset.group);
+        if (!menu) return;
+        menu._navHide?.(0);
+        if (compact) {
+            group.appendChild(menu);
+            menu.classList.add('inline');
+            menu.style.left = menu.style.top = '';
+        } else {
+            document.body.appendChild(menu);
+            menu.classList.remove('inline');
+        }
+    });
+    if (sidebar) {
+        sidebar.classList.toggle('collapsed', !compact && localStorage.getItem('sidebar-collapsed') === 'true');
+    }
+    if (!compact) closeMobileNav();
+}
+
 // --- Sidebar menu: grouped flyouts + reordering (drag-and-drop or ▲/▼ on hover; saved per browser) ---
 //
 // Top-level entries (.sidebar-nav children) are tabs or .nav-group menus. Each group's
@@ -239,6 +292,7 @@ function _initNavGroups() {
 
         let hideTimer = null;
         const place = () => {
+            if (menu.classList.contains('inline')) return;      // opens in place on phones
             const r = head.getBoundingClientRect();
             const sb = sidebar ? sidebar.getBoundingClientRect() : r;
             menu.style.left = `${Math.round(sb.right + 6)}px`;
@@ -264,10 +318,13 @@ function _initNavGroups() {
         };
         menu._navHide = hide;
 
-        group.addEventListener('mouseenter', show);
-        group.addEventListener('mouseleave', () => hide());
-        menu.addEventListener('mouseenter', show);
-        menu.addEventListener('mouseleave', () => hide());
+        // Hover only for a real mouse: a tap fires an emulated mouseenter and then a click,
+        // which opened and immediately closed the menu on touch screens.
+        const byMouse = fn => e => { if (e.pointerType === 'mouse' && !menu.classList.contains('inline')) fn(); };
+        group.addEventListener('pointerenter', byMouse(show));
+        group.addEventListener('pointerleave', byMouse(() => hide()));
+        menu.addEventListener('pointerenter', byMouse(show));
+        menu.addEventListener('pointerleave', byMouse(() => hide()));
         head.addEventListener('click', e => {
             if (e.target.closest('.nav-move')) return;
             menu.classList.contains('open') ? hide(0) : show();
@@ -295,7 +352,8 @@ function _initNavGroups() {
     document.addEventListener('click', e => {
         if (!e.target.closest('.nav-group, .nav-submenu')) _closeNavFlyouts(null);
     });
-    window.addEventListener('resize', () => _closeNavFlyouts(null));
+    // phones fire resize when the address bar hides: only close desktop flyouts
+    window.addEventListener('resize', () => { if (!isCompact()) _closeNavFlyouts(null); });
 }
 
 function _addNavMoveControls(entry) {
@@ -361,6 +419,8 @@ function initTabOrder() {
         _addNavMoveControls(entry);
         _initNavDrag(entry);
     }));
+    _applyNavMode();
+    COMPACT_MQ.addEventListener('change', _applyNavMode);
 }
 
 // --- Table Sorting ---
@@ -612,6 +672,8 @@ function switchTab(tab, opts = {}) {
     if (tab === 'journal') loadTrades();
     if (tab === 'settings') { loadSettingsTab(); }
     if (tab !== 'index' && typeof ioLeave === 'function') ioLeave();
+    _setMobileTitle(tab);
+    if (isCompact()) closeMobileNav();
     if (location.hash !== `#${tab}` && !opts.fromHistory) {
         try { history[opts.replace ? 'replaceState' : 'pushState'](null, '', `#${tab}`); } catch (_) { }
     }

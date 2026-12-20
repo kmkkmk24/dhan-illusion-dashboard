@@ -2955,3 +2955,185 @@ body {
 
 /* Index Trading: live price age marker */
 .io-age { font-size: 0.6rem; font-weight: 600; margin-right: 0.4rem; letter-spacing: 0.02em; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Phones and tablets
+   ≤ 900px: the sidebar becomes a slide-out menu behind a ☰ top bar; menu groups
+   open in place (tap), not as hover flyouts. Nothing here applies on wider screens.
+   ══════════════════════════════════════════════════════════════════════════ */
+.app-main { padding: 12px 16px; }
+.mobile-topbar, .nav-backdrop { display: none; }
+
+@media (max-width: 900px) {
+    /* the visible height on phones changes with the address bar: dvh follows it */
+    body.h-screen { height: 100vh; height: 100dvh; }
+    .app-main { padding: 0 10px 10px; }
+
+    .mobile-topbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+        margin: 0 -10px 8px;
+        padding: 8px 10px;
+        padding-top: max(8px, env(safe-area-inset-top));
+        background: var(--bg-sidebar);
+        backdrop-filter: blur(var(--glass-blur));
+        -webkit-backdrop-filter: blur(var(--glass-blur));
+        border-bottom: 1px solid var(--glass-border);
+    }
+    .mobile-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        border: 1px solid var(--btn2-border);
+        background: var(--btn2-bg);
+        color: var(--text-primary);
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .mobile-title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--text-heading);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* the sidebar: off-screen until opened; collapsed mode does not apply here */
+    .sidebar,
+    .sidebar.collapsed {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1200;
+        width: min(280px, 84vw) !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--bg-surface-solid);
+        transform: translateX(-105%);
+        transition: transform 0.22s ease;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    body.nav-open .sidebar { transform: none; box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35); }
+    .nav-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        background: rgba(0, 0, 0, 0.45);
+    }
+    body.nav-open .nav-backdrop { display: block; }
+    .sidebar-collapse-btn { display: none !important; }
+    .sidebar-nav { flex: 0 0 auto; }
+
+    /* bigger touch targets; no hover nudge (it sticks on touch) */
+    .nav-item { padding: 12px 12px; font-size: 0.8rem; }
+    .nav-item:hover { transform: none; }
+    .nav-move { display: none !important; }
+
+    /* menu groups open in place under their header */
+    .nav-submenu.inline {
+        position: static;
+        display: none;
+        min-width: 0;
+        padding: 2px 0 6px 18px;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        animation: none;
+    }
+    .nav-submenu.inline.open { display: flex; }
+    .nav-submenu.inline::before,
+    .nav-submenu.inline .nav-submenu-title { display: none; }
+    .nav-group-head.open .nav-group-chev { transform: rotate(90deg); }
+
+    /* iPhone zooms the page when a text box under 16px is focused */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+        font-size: 16px !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar { transition: none; }
+}
+
+/* Index Trading on phones: open positions first, everything fits the width, finger-sized controls */
+@media (max-width: 900px) {
+    #content-index .io-title, #content-index .io-subtitle { display: none; }   /* the top bar names the page */
+    /* the whole page scrolls as one (a fixed header left too little room on a phone) */
+    #content-index { overflow-y: auto !important; }
+    #content-index > .overflow-auto { flex: none; overflow: visible; min-height: auto; }
+    .io-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .io-bar::-webkit-scrollbar { display: none; }
+    .io-metric { flex: 0 0 auto; min-width: 104px; }
+
+    .io-desk-grid > * { min-width: 0; }               /* a long strike row must not widen the page */
+    .io-desk-grid > :last-child { order: -1; }        /* positions above the new-trade ticket */
+
+    .io-pos .btn-secondary, .io-pos .io-btn-danger { padding: 7px 11px !important; font-size: 0.7rem !important; }
+    .io-pos .io-btn-danger {                          /* Exit: as big and bold as its neighbours */
+        border-width: 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+        background: rgba(239, 68, 68, 0.16); color: #fca5a5;
+    }
+    .io-lockbar { flex-wrap: wrap; }
+    .io-lockrow { flex: 1 1 100%; scroll-snap-type: x proximity; }
+    .io-lock { min-width: 50px; min-height: 36px; font-size: 0.72rem; scroll-snap-align: center; }
+    .io-lock-zero { font-size: 0.72rem; }
+    .io-lock-custom { flex: 1 1 auto; width: auto; }
+
+    .io-strike { min-width: 74px; padding: 6px 8px; font-size: 0.7rem; }
+    .io-buybar {                                      /* Buy stays reachable while the ticket is on screen */
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        background: var(--bg-surface-solid);
+        box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.25);
+    }
+    #btn-io-buy { min-height: 44px; font-size: 0.8rem; }
+    #io-t-rules .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #io-t-rules .col-span-3 { grid-column: 1 / -1; }
+
+    #io-closed-today .glass-card-sm, #io-journal { overflow-x: auto; }
+    #io-toasts { left: 10px; right: 10px; bottom: 10px; max-width: none; }
+}
+
+/* Tables on phones/tablets: scroll sideways inside their card, first column pinned */
+@media (max-width: 900px) {
+    /* tables without a scrolling wrapper become their own sideways scroller */
+    .data-table, .io-table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .data-table th, .data-table td { white-space: nowrap; }
+    .data-table th:first-child, .data-table td:first-child,
+    .sw-table th:first-child, .sw-table td:first-child,
+    .tf-table th:first-child, .tf-table td:first-child,
+    .io-table th:first-child, .io-table td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: var(--bg-surface-solid);
+        box-shadow: 1px 0 0 var(--border);
+    }
+    .sw-table th:first-child { z-index: 3; }          /* header cell: pinned both ways */
+    .tf-table--wrap th:first-child, .tf-table--wrap td:first-child { white-space: normal; min-width: 110px; }
+    .sw-table-wrap { max-height: 75dvh; }             /* own scroll box keeps the frozen headers */
+}
+
+/* Stock Options and Trade Journal on phones: tables stacked, the page scrolls as one */
+@media (max-width: 900px) {
+    #content-fno, #content-journal { overflow-y: auto !important; }
+    #fno-core-panel, #fno-advdecl-panel { flex-direction: column; flex: none; overflow: visible; }
+    #fno-core-panel > div, #fno-advdecl-panel > div { flex: none; overflow: visible; }
+    #fno-ce-table, #fno-pe-table, #fno-ad-ce-table, #fno-ad-pe-table { flex: none; max-height: 70dvh; }
+    #trades-table { flex: none; overflow: visible; }
+}

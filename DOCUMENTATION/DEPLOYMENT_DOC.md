@@ -47,7 +47,8 @@ Only commits on `origin/dev` can be deployed; anything else is refused.
    ```powershell
    ssh-keygen -t ed25519 -f "$HOME\.ssh\dhan_github_deploy" -N '""' -C "github-actions-deploy"
    ```
-3. Copy the deploy files, the key's public half and the data package to the VM:
+3. Copy the deploy files, the key's public half and the data package to the VM. Each `scp` asks for the
+   VM password (the same one PuTTY uses; the VM accepts password logins):
    ```powershell
    scp -r deploy kaushik@80.225.254.132:~/
    scp "$HOME\.ssh\dhan_github_deploy.pub" kaushik@80.225.254.132:~/deploy/github_deploy.pub
@@ -57,17 +58,53 @@ Only commits on `origin/dev` can be deployed; anything else is refused.
 **On the VM (`ssh kaushik@80.225.254.132`):**
 
 4. Set it up (swap, users, fresh clone, venv, service, timer, deploy key). The old app is stopped and its
-   folder moved aside, not deleted:
+   folder moved aside, not deleted, so **the dashboard is offline from here until step 5 finishes**. Takes
+   5–10 minutes on the Micro node, mostly the silent "python environment" part:
    ```bash
    sudo bash ~/deploy/setup-vm.sh
    ```
-5. Put the data in place and start the app:
+   The VM's clock is UTC, so names like `old-app-20261219-195436` are UTC; the app itself runs on IST.
+5. Put the data in place and start the app (first start takes ~15 s):
    ```bash
    sudo bash ~/deploy/install-data.sh ~/dhan-data.tgz && rm ~/dhan-data.tgz
    ```
 6. Open https://dhan-illusion-dashboard.duckdns.org/, log in, check Settings → Dhan connection.
 
-**At Dhan:** whitelist `80.225.254.132` as the static IP for the API (DhanHQ → API settings).
+**Outgoing IP (Oracle quirk) — do this before whitelisting.** This VM has two private IPs on `ens3`:
+`10.0.0.127` (DHCP; goes out as an *ephemeral* public IP, `141.148.216.34`) and `10.0.0.78` (goes out as the
+*reserved* `80.225.254.132`). Incoming traffic uses `80.225.254.132`, but by default outgoing traffic left
+from `10.0.0.127`, so Dhan saw `141.148.216.34`. Check and fix:
+   ```bash
+   curl -4 -s https://api.ipify.org; echo                          # what Dhan sees
+   curl -4 -s --interface 10.0.0.78 https://api.ipify.org; echo    # should print 80.225.254.132
+   echo 'SRC_IP=10.0.0.78' | sudo tee /etc/default/dhan-src-route
+   sudo systemctl enable --now dhan-src-route.timer && sudo systemctl start dhan-src-route.service
+   curl -4 -s https://api.ipify.org; echo                          # now 80.225.254.132
+   ```
+`dhan-src-route` (run at boot and every minute) only changes the *source* of the existing default route; it
+never deletes a route and does nothing if `SRC_IP` is not on the machine. The alternative is to move the
+reserved IP onto the primary private IP in the Oracle console (Instance → Attached VNICs → IPv4 Addresses).
+
+**At Dhan:** whitelist `80.225.254.132` as IP Address 1 (DhanHQ → Trading APIs → Static IP Setting). Dhan
+allows changing it only once every 7 days. Then test from the VM — it only cancels a non-existent order:
+   ```bash
+   sudo -u dhan -H bash -c 'cd /kmkdata1/dhan/dhan-illusion-dashboard && venv/bin/python -' <<'EOF'
+   import asyncio
+   from backend.services import token_manager
+   from backend.services.dhan_client import DhanClient
+   token_manager.load_persisted_token()
+   async def main():
+       http = await DhanClient()._get_client()
+       print("VM public IP:", (await http.get("https://api.ipify.org")).text)
+       for path in ("/orders/1", "/forever/orders/1"):
+           r = await http.delete(path)
+           print(path, "->", r.status_code, r.text[:250])
+   asyncio.run(main())
+   EOF
+   ```
+`"Invalid IP"` means Dhan does not accept the VM yet; any other error ("bad values", "incorrect request
+for order") means the IP check passed. If the IP is saved and it still says Invalid IP, generate a new
+access token in the VM's dashboard (Settings → Access token).
 Then, in the VM's dashboard: Index Trading → Settings → turn the controller on.
 
 **On GitHub (PowerShell on the PC, needs `gh auth login`):**
@@ -89,6 +126,11 @@ Then, in the VM's dashboard: Index Trading → Settings → turn the controller 
   its Settings.
 
 ## Everyday commands on the VM
+
+```bash
+curl -4 -s https://api.ipify.org; echo          # must be 80.225.254.132, or Dhan orders fail
+systemctl status dhan-src-route.timer --no-pager
+```
 
 ```bash
 sudo dhan-deploy --status                       # what runs, what is parked, how many backups

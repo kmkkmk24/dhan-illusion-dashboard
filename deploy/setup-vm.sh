@@ -7,7 +7,8 @@
 # 3. the old app: service stopped and disabled, folder MOVED aside (not deleted) to /kmkdata1/dhan/old-app-<time>
 # 4. users: "dhan" runs the app (no login), "deploy" is the GitHub Actions login (key-only, one command)
 # 5. fresh clone of the dev branch + virtualenv + requirements
-# 6. systemd service + the 15:40 IST parked-deploy timer, deploy scripts, sudo rule for "deploy"
+# 6. systemd service + the 15:40 IST parked-deploy timer, deploy scripts, sudo rule for "deploy",
+#    and the outgoing-IP guard (dhan-src-route; inactive until SRC_IP is set in /etc/default/dhan-src-route)
 # 7. if github_deploy.pub sits next to this script: GitHub's key, locked to dhan-deploy-gate
 #
 # The service is enabled but NOT started: copy the data and config.yaml first (deploy/install-data.sh).
@@ -22,7 +23,8 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 say() { printf '\n== %s\n' "$*"; }
 
 mountpoint -q /kmkdata1 || { echo "/kmkdata1 is not mounted"; exit 1; }
-for f in dhan-dashboard.service dhan-deploy dhan-deploy-gate dhan-deploy-pending.service dhan-deploy-pending.timer; do
+for f in dhan-dashboard.service dhan-deploy dhan-deploy-gate dhan-deploy-pending.service dhan-deploy-pending.timer \
+         dhan-src-route dhan-src-route.service dhan-src-route.timer; do
     [ -f "$HERE/$f" ] || { echo "missing $HERE/$f"; exit 1; }
 done
 
@@ -86,12 +88,18 @@ install -m 644 "$HERE/dhan-deploy-pending.service" /etc/systemd/system/dhan-depl
 install -m 644 "$HERE/dhan-deploy-pending.timer" /etc/systemd/system/dhan-deploy-pending.timer
 install -m 755 "$HERE/dhan-deploy" /usr/local/bin/dhan-deploy
 install -m 755 "$HERE/dhan-deploy-gate" /usr/local/bin/dhan-deploy-gate
+install -m 755 "$HERE/dhan-src-route" /usr/local/sbin/dhan-src-route
+install -m 644 "$HERE/dhan-src-route.service" /etc/systemd/system/dhan-src-route.service
+install -m 644 "$HERE/dhan-src-route.timer" /etc/systemd/system/dhan-src-route.timer
+# SRC_IP stays empty (the guard does nothing) until set: see DEPLOYMENT_DOC.md, "Outgoing IP"
+[ -f /etc/default/dhan-src-route ] || printf 'SRC_IP=\n' > /etc/default/dhan-src-route
 echo 'deploy ALL=(root) NOPASSWD: /usr/local/bin/dhan-deploy' > /etc/sudoers.d/dhan-deploy
 chmod 440 /etc/sudoers.d/dhan-deploy
 visudo -cf /etc/sudoers.d/dhan-deploy >/dev/null
 systemctl daemon-reload
 systemctl enable dhan-dashboard >/dev/null 2>&1
 systemctl enable --now dhan-deploy-pending.timer >/dev/null 2>&1
+systemctl enable --now dhan-src-route.timer >/dev/null 2>&1
 echo "ok"
 
 say "GitHub deploy key"

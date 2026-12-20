@@ -33,7 +33,7 @@ find "$APP/data/settings" -type f -exec chmod 600 {} + 2>/dev/null || true
 
 systemctl start dhan-dashboard
 for _ in $(seq 1 30); do
-    if curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8000/; then
+    if curl -fs -o /dev/null --max-time 5 http://127.0.0.1:8000/; then
         echo "dashboard is up: https://dhan-illusion-dashboard.duckdns.org/"
         exit 0
     fi

@@ -1,0 +1,12 @@
+# At boot and every minute: re-apply the source address if DHCP changed it back.
+# Installed to /etc/systemd/system/.
+[Unit]
+Description=Keep outgoing traffic on the Dhan-whitelisted IP (check every minute)
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

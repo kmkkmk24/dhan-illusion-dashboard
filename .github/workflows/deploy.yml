@@ -6,7 +6,8 @@
 # Repository secrets (Settings -> Secrets and variables -> Actions):
 #   DEPLOY_HOST        80.225.254.132
 #   DEPLOY_SSH_KEY     private half of the key whose public half is in ~deploy/.ssh/authorized_keys on the VM
-#   DEPLOY_KNOWN_HOSTS output of: ssh-keyscan -t ed25519 80.225.254.132
+#   DEPLOY_KNOWN_HOSTS output of: ssh-keyscan -t ed25519 80.225.254.132  (run it in Git Bash: Windows'
+#                      own ssh-keyscan outputs nothing for this server; see DEPLOYMENT_DOC.md)
 name: tests-and-deploy
 
 on:

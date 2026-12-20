@@ -107,15 +107,23 @@ for order") means the IP check passed. If the IP is saved and it still says Inva
 access token in the VM's dashboard (Settings → Access token).
 Then, in the VM's dashboard: Index Trading → Settings → turn the controller on.
 
-**On GitHub (PowerShell on the PC, needs `gh auth login`):**
+**On GitHub (on the PC, needs `gh auth login`):**
 
-7. Add the three secrets:
+7. Add the three secrets. The first two in PowerShell:
    ```powershell
-   gh secret set DEPLOY_HOST --body "80.225.254.132"
-   Get-Content "$HOME\.ssh\dhan_github_deploy" -Raw | gh secret set DEPLOY_SSH_KEY
-   ssh-keyscan -t ed25519 80.225.254.132 | gh secret set DEPLOY_KNOWN_HOSTS
+   gh secret set DEPLOY_HOST --repo kmkkmk24/dhan-illusion-dashboard --body "80.225.254.132"
+   Get-Content "$HOME\.ssh\dhan_github_deploy" -Raw | gh secret set DEPLOY_SSH_KEY --repo kmkkmk24/dhan-illusion-dashboard
    ```
-8. Merge `f-deploy-vm` into `dev`. From then on, `[deploy]` in a commit message deploys.
+   The third in **Git Bash, not PowerShell**: Windows' built-in `ssh-keyscan` is too old for the VM's SSH
+   (it prints `unsupported KEX method` and outputs no key), which saves an empty secret and the deploy
+   then fails with `Host key verification failed`. Git Bash's `ssh-keyscan` is newer and works:
+   ```bash
+   ssh-keyscan -t ed25519 80.225.254.132 2>/dev/null | grep -v '^#' | gh secret set DEPLOY_KNOWN_HOSTS --repo kmkkmk24/dhan-illusion-dashboard
+   ```
+   Check it is not empty first: `ssh-keyscan -t ed25519 80.225.254.132 2>/dev/null | grep -v '^#'` must print
+   one `80.225.254.132 ssh-ed25519 AAAA…` line.
+8. Delete the private key from the PC once GitHub has it: `Remove-Item "$HOME\.ssh\dhan_github_deploy"`.
+9. Merge `f-deploy-vm` into `dev`. From then on, `[deploy]` in a commit message deploys.
 
 ## Only one place may trade and renew the token
 

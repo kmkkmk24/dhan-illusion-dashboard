@@ -1,0 +1,8 @@
+# Applies a deploy that was parked during market hours. Installed to /etc/systemd/system/.
+[Unit]
+Description=Apply a parked Dhan dashboard deploy
+After=network-online.target kmkdata1.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dhan-deploy --pending

@@ -1,0 +1,10 @@
+# Make outgoing traffic leave from the reserved public IP (see /usr/local/sbin/dhan-src-route).
+# Installed to /etc/systemd/system/.
+[Unit]
+Description=Keep outgoing traffic on the Dhan-whitelisted IP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dhan-src-route

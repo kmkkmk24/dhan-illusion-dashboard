@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# The only command GitHub Actions' SSH key may run (forced command in ~deploy/.ssh/authorized_keys).
+# Accepts exactly:  deploy <commit-sha> [force]   or   status
+# Installed to /usr/local/bin/dhan-deploy-gate.
+set -euo pipefail
+
+read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-}"
+
+case "${args[0]:-}" in
+    deploy)
+        sha=${args[1]:-}
+        [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "refused: expected a full commit id"; exit 2; }
+        if [ "${#args[@]}" -eq 3 ] && [ "${args[2]}" = "force" ]; then
+            exec sudo -n /usr/local/bin/dhan-deploy "$sha" --force
+        elif [ "${#args[@]}" -eq 2 ]; then
+            exec sudo -n /usr/local/bin/dhan-deploy "$sha"
+        fi
+        echo "refused: unexpected arguments"; exit 2
+        ;;
+    status)
+        [ "${#args[@]}" -eq 1 ] || { echo "refused"; exit 2; }
+        exec sudo -n /usr/local/bin/dhan-deploy --status
+        ;;
+    *)
+        echo "refused: this key can only run 'deploy <sha> [force]' or 'status'"
+        exit 2
+        ;;
+esac

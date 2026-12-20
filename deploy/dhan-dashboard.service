@@ -1,0 +1,35 @@
+# Dhan Illusion Dashboard (production on the Oracle VM)
+# Installed to /etc/systemd/system/dhan-dashboard.service by deploy/setup-vm.sh
+#
+# One worker and no auto-reload: the trade controller, streams and scheduler must exist exactly once.
+# TZ is set because the controller's market-hour rules (09:15, 15:15, expiry day) use the local clock.
+
+[Unit]
+Description=Dhan Illusion Dashboard
+After=network-online.target kmkdata1.mount
+Wants=network-online.target
+Requires=kmkdata1.mount
+
+[Service]
+Type=simple
+User=dhan
+Group=dhan
+WorkingDirectory=/kmkdata1/dhan/dhan-illusion-dashboard
+Environment=TZ=Asia/Kolkata
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/kmkdata1/dhan/dhan-illusion-dashboard/venv/bin/uvicorn backend.app:app \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --timeout-graceful-shutdown 10
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+# hardening: the app only writes inside its own folder on /kmkdata1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

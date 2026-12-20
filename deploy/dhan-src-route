@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Keep outgoing traffic on the reserved public IP that Dhan has whitelisted.
+#
+# The VM has two private IPs on ens3: 10.0.0.127 (DHCP, maps to an ephemeral public IP) and 10.0.0.78
+# (maps to the reserved 80.225.254.132). Dhan checks the source IP of order calls, so the default route
+# must leave from 10.0.0.78. DHCP sets it back to 10.0.0.127 at boot (and possibly on lease renewal);
+# this script, run at boot and every minute by dhan-src-route.timer, puts it right.
+#
+# Safe by design: it only changes the source address of the existing default route, never deletes a
+# route, and does nothing if SRC_IP is not on this machine or there is no default route.
+# Installed to /usr/local/sbin/dhan-src-route; SRC_IP comes from /etc/default/dhan-src-route.
+set -euo pipefail
+
+SRC_IP=""
+# shellcheck disable=SC1091
+[ -f /etc/default/dhan-src-route ] && . /etc/default/dhan-src-route
+SRC_IP=${DHAN_SRC_IP:-$SRC_IP}          # DHAN_SRC_IP: local test harness only
+[ -n "$SRC_IP" ] || exit 0
+
+addrs=$(ip -4 -o addr show)
+grep -q " inet $SRC_IP/" <<< "$addrs" || { echo "$SRC_IP is not on this machine: nothing changed"; exit 0; }
+
+route=$(ip -4 route show default | head -n 1)
+[ -n "$route" ] || { echo "no default route yet: nothing changed"; exit 0; }
+case " $route " in *" src $SRC_IP "*) exit 0 ;; esac      # already right
+
+field() { awk -v k="$1" '{for (i = 1; i < NF; i++) if ($i == k) { print $(i + 1); exit }}' <<< "$route"; }
+gw=$(field via)
+dev=$(field dev)
+proto=$(field proto)
+metric=$(field metric)
+[ -n "$gw" ] && [ -n "$dev" ] || { echo "unexpected default route: $route"; exit 1; }
+
+ip route replace default via "$gw" dev "$dev" ${proto:+proto "$proto"} src "$SRC_IP" ${metric:+metric "$metric"}
+echo "default route now leaves from $SRC_IP (was: $route)"
